@@ -1,15 +1,9 @@
-# Dayvia project checkpoint
+# Dayvia · editable MVP
 
-**Stage:** Day 1, milestone 1 — workspace foundation. Ready for Kyaw's review and manual Git commit. Resume after Kyaw confirms the push.
+Milestone 1 was pushed by Kyaw. This release combines the remaining personal-workspace functionality in one source package for review and a manual push.
 
-**Environment:** Windows PowerShell. User reported Node 24.16.0. The shared development environment ran Node 24.24.0 with npm 11.21.3.
+The tested assignment workflow is capture → confirm the Friday 1 pm deadline and estimate → create → generate → accept → calendar. With a 90-minute estimate and default preferences, a morning plan can split the work into a 50-minute session and a 40-minute session with a 10-minute break.
 
-**Delivered:** React 19, strict TypeScript, Vite 7, Tailwind CSS 4, shadcn-compatible components, Lucide, self-hosted fonts, routing, responsive workspace, calendar navigation, per-date local focus journal, light/dark appearance, tests, ESLint and lockfile. Full folder map and commands are in README.md.
+Device mode opens immediately. The local Firebase Emulator Suite covers account and access-rule tests. Cloud project selection, billing and publishing are owner decisions. README.md includes the Windows update commands, architecture, extension points, tests and release boundaries.
 
-**Persistence:** Focus text and appearance belong to this browser origin. No Firebase account is required. The first milestone has no cloud database or production deployment.
-
-**Next milestone:** Implement email/password registration, sign-in, sign-out, password reset, verification, protected routes and private Firestore user profiles. Use the Auth and Firestore emulators to test locally. The following milestone adds private task CRUD. Add the scheduling engine and productivity analytics on Day 2. Complete project/file features and launch preparation on Day 3.
-
-**Workflow:** Kyaw creates the GitHub repository and performs every commit and push. Keep deployment and billable services behind Kyaw's explicit approval. Update this checkpoint with the completed checks at each major milestone.
-
-**Verification:** All seven Vitest tests passed, ESLint passed, and strict TypeScript plus the Vite production build passed. Chrome rendered the desktop overview and the bundled preview at 375px and 768px. The desktop save/edit/clear flow and mobile Calendar navigation were exercised in Chrome. Production Firebase behavior is scheduled for a later checkpoint.
+Release verification passed: 15 Vitest checks, 3 Firebase emulator integration tests, ESLint, strict TypeScript and the production build. The standalone device preview was opened in Chrome and both the dashboard and saved schedule were inspected.

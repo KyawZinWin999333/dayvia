@@ -1,57 +1,99 @@
-import { useEffect } from 'react'
-import type { ReactNode } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import {
+  Bell,
   CalendarDays,
+  CalendarRange,
+  CheckSquare2,
   ChevronRight,
   Compass,
+  FolderKanban,
   LayoutDashboard,
-  Laptop,
+  Menu,
   Moon,
-  PanelsTopLeft,
+  NotebookPen,
+  Plus,
   Settings2,
   Sun,
   Sunrise,
 } from 'lucide-react'
 import { NavLink, useLocation } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
+import { blobOperation } from '@/features/Files'
+import { Modal } from '@/components/common'
+import { useSession } from '@/services/session'
+import { alerts } from '@/features/Notifications'
 import type { Workspace } from '@/hooks/useWorkspace'
-
 const pages = [
   { path: '/', name: 'Overview', icon: LayoutDashboard },
+  { path: '/tasks', name: 'My Tasks', icon: CheckSquare2 },
+  { path: '/planner', name: 'Smart Planner', icon: CalendarRange },
   { path: '/calendar', name: 'Calendar', icon: CalendarDays },
+  { path: '/projects', name: 'My Projects', icon: FolderKanban },
+  { path: '/notes', name: 'Notes', icon: NotebookPen },
+  { path: '/notifications', name: 'Notifications', icon: Bell },
   { path: '/settings', name: 'Settings', icon: Settings2 },
 ]
-function Navigation({ label }: { label: string }) {
-  return (
-    <nav aria-label={label}>
-      {pages.map(({ path, name, icon: Icon }) => (
-        <NavLink
-          end
-          to={path}
-          key={path}
-          className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}
-        >
-          <Icon size={19} aria-hidden="true" />
-          <span>{name}</span>
-        </NavLink>
-      ))}
-    </nav>
-  )
-}
-export function Shell({ workspace, children }: { workspace: Workspace; children: ReactNode }) {
-  const { pathname } = useLocation()
-  const title = pages.find((page) => page.path === pathname)?.name ?? 'Overview'
-  const isDark = workspace.theme === 'dark'
+export function Shell({
+  workspace,
+  add,
+  children,
+}: {
+  workspace: Workspace
+  add: () => void
+  children: ReactNode
+}) {
+  const { pathname } = useLocation(),
+    { data, prefs, identity, mode, now } = useSession(),
+    [more, setMore] = useState(false)
+  const [avatar, setAvatar] = useState('')
+  useEffect(() => {
+    let alive = true,
+      url = ''
+    setAvatar('')
+    if (prefs.avatar)
+      void blobOperation(identity?.uid, 'get', prefs.avatar)
+        .then((blob) => {
+          if (blob && alive) {
+            url = URL.createObjectURL(blob)
+            setAvatar(url)
+          }
+        })
+        .catch(() => {})
+    return () => {
+      alive = false
+      if (url) URL.revokeObjectURL(url)
+    }
+  }, [prefs.avatar, identity?.uid])
+  const title = pages.find((p) => p.path === pathname)?.name || 'Overview',
+    isDark = workspace.theme === 'dark'
+  const read = new Set(data.receipts.map((r) => r.id)),
+    unread = prefs.alerts ? alerts(data, now).filter((a) => !read.has(a.id)).length : 0
   useEffect(() => {
     document.title = 'Dayvia · ' + title
   }, [title])
+  function nav(p: (typeof pages)[number]) {
+    const Icon = p.icon
+    return (
+      <NavLink
+        end
+        to={p.path}
+        key={p.path}
+        onClick={() => setMore(false)}
+        className={({ isActive }) => 'nav-item' + (isActive ? ' active' : '')}
+      >
+        <Icon size={18} />
+        <span>{p.name}</span>
+        {p.path === '/notifications' && unread > 0 && <small className="nav-count">{unread}</small>}
+      </NavLink>
+    )
+  }
   return (
     <div className="app-shell">
       <a
         className="skip"
         href="#main-content"
-        onClick={(event) => {
-          event.preventDefault()
+        onClick={(e) => {
+          e.preventDefault()
           document.getElementById('main-content')?.focus()
         }}
       >
@@ -65,35 +107,51 @@ export function Shell({ workspace, children }: { workspace: Workspace; children:
           Dayvia
         </div>
         <div className="workspace-id">
-          <div className="workspace-symbol">
+          <span className="workspace-symbol">
             <Compass size={19} />
-          </div>
+          </span>
           <div>
-            <strong>Personal workspace</strong>
-            <small>Local preview</small>
+            <strong>{prefs.name || 'Personal workspace'}</strong>
+            <small>{mode === 'Device' ? 'On this device' : mode + ' workspace'}</small>
           </div>
         </div>
-        <Navigation label="Main navigation" />
+        <nav aria-label="Main navigation">{pages.map(nav)}</nav>
         <div className="side-foot">
-          <Laptop size={17} /> On this device
+          <span className="avatar">
+            {avatar ? (
+              <img src={avatar} alt="" />
+            ) : (
+              (prefs.name || identity?.email || 'D').slice(0, 1).toUpperCase()
+            )}
+          </span>
+          <div>
+            <strong>{prefs.name || 'Personal workspace'}</strong>
+            <small>{identity?.email || 'Local storage'}</small>
+          </div>
         </div>
       </aside>
       <div className="app-main">
         <header className="topbar">
           <div className="crumb">
-            <PanelsTopLeft size={17} />
+            <Compass size={17} />
             <span className="desktop-crumb">Workspace</span>
             <span className="mobile-brand">Dayvia</span>
             <ChevronRight size={14} />
             <strong>{title}</strong>
           </div>
-          <Button
-            variant="icon"
-            aria-label={'Switch to ' + (isDark ? 'light' : 'dark') + ' mode'}
-            onClick={() => workspace.changeTheme(isDark ? 'light' : 'dark')}
-          >
-            {isDark ? <Sun size={18} /> : <Moon size={18} />}
-          </Button>
+          <div className="actions">
+            <Button
+              variant="icon"
+              aria-label={'Switch to ' + (isDark ? 'light' : 'dark') + ' mode'}
+              onClick={() => workspace.changeTheme(isDark ? 'light' : 'dark')}
+            >
+              {isDark ? <Sun size={18} /> : <Moon size={18} />}
+            </Button>
+            <Button onClick={add}>
+              <Plus size={16} />
+              Quick Add
+            </Button>
+          </div>
         </header>
         <main id="main-content" tabIndex={-1}>
           {children}
@@ -101,8 +159,24 @@ export function Shell({ workspace, children }: { workspace: Workspace; children:
         </main>
       </div>
       <div className="mobile-nav">
-        <Navigation label="Mobile navigation" />
+        <nav aria-label="Mobile navigation">
+          {pages.slice(0, 3).map(nav)}
+          <button
+            className={
+              'nav-item ' + (pages.slice(3).some((p) => p.path === pathname) ? 'active' : '')
+            }
+            onClick={() => setMore(true)}
+          >
+            <Menu size={18} />
+            More
+          </button>
+        </nav>
       </div>
+      {more && (
+        <Modal title="Workspace navigation" close={() => setMore(false)}>
+          <nav>{pages.map(nav)}</nav>
+        </Modal>
+      )}
     </div>
   )
 }

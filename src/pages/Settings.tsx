@@ -1,35 +1,206 @@
+import { useState } from 'react'
+import { blobOperation } from '@/features/Files'
+import { id } from '@/domain/model'
 import { Moon, Sun } from 'lucide-react'
+import { useSession } from '@/services/session'
 import { Button } from '@/components/ui/button'
+import { Heading, useSubmit } from '@/components/common'
 import type { Workspace } from '@/hooks/useWorkspace'
-
 export function Settings({ workspace }: { workspace: Workspace }) {
+  const { prefs, repo, identity, mode, report } = useSession(),
+    [p, set] = useState({ ...prefs }),
+    { busy, run, errorNode } = useSubmit()
+  const [photo, choosePhoto] = useState<File | null>(null)
+  const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   return (
     <>
-      <div className="page-heading">
-        <h1>Settings</h1>
-      </div>
-      <section className="panel settings">
-        <h2>Appearance</h2>
-        <p>Choose how Dayvia looks on this device.</p>
-        <div className="choices">
-          {(['light', 'dark'] as const).map((theme) => (
-            <Button
-              key={theme}
-              variant="outline"
-              aria-pressed={workspace.theme === theme}
-              onClick={() => workspace.changeTheme(theme)}
-            >
-              {theme === 'light' ? <Sun size={17} /> : <Moon size={17} />}{' '}
-              {theme === 'light' ? 'Light' : 'Dark'}
-            </Button>
-          ))}
+      <Heading title="Settings" subtitle="Set the boundaries Dayvia uses to plan your day." />
+      <div className="planner-layout">
+        <section className="panel">
+          <h2>Planning preferences</h2>
+          <form
+            onSubmit={(e) => {
+              e.preventDefault()
+              void run(async () => {
+                if (p.end <= p.start) throw Error('Working hours must end after they start.')
+                let next = p
+                if (photo) {
+                  if (
+                    !['image/jpeg', 'image/png', 'image/webp'].includes(photo.type) ||
+                    photo.size > 5242880 ||
+                    !photo.size
+                  )
+                    throw Error('Choose a JPG, PNG or WebP up to 5 MB.')
+                  const key = id()
+                  await blobOperation(identity?.uid, 'put', key, photo)
+                  next = { ...p, avatar: key }
+                }
+                try {
+                  await repo.put('preferences', next)
+                } catch (e) {
+                  if (photo && next.avatar)
+                    await blobOperation(identity?.uid, 'delete', next.avatar)
+                  throw e
+                }
+                choosePhoto(null)
+                set(next)
+                report('Preferences saved')
+                if (prefs.avatar && next.avatar !== prefs.avatar)
+                  await blobOperation(identity?.uid, 'delete', prefs.avatar)
+              })
+            }}
+          >
+            <label>
+              Display name
+              <input
+                maxLength={80}
+                value={p.name}
+                onChange={(e) => set({ ...p, name: e.target.value })}
+              />
+            </label>
+            <label>
+              Profile picture
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                onChange={(e) => choosePhoto(e.target.files?.[0] || null)}
+              />
+            </label>
+            <div className="form-grid">
+              <label>
+                Start of workday
+                <input
+                  type="time"
+                  required
+                  value={p.start}
+                  onChange={(e) => set({ ...p, start: e.target.value })}
+                />
+              </label>
+              <label>
+                End of workday
+                <input
+                  type="time"
+                  required
+                  value={p.end}
+                  onChange={(e) => set({ ...p, end: e.target.value })}
+                />
+              </label>
+            </div>
+            <fieldset>
+              <legend>Working days</legend>
+              <div className="days">
+                {[1, 2, 3, 4, 5, 6, 0].map((d) => (
+                  <button
+                    key={d}
+                    type="button"
+                    aria-pressed={p.days.includes(d)}
+                    onClick={() =>
+                      set({
+                        ...p,
+                        days: p.days.includes(d) ? p.days.filter((x) => x !== d) : [...p.days, d],
+                      })
+                    }
+                  >
+                    {days[d]}
+                  </button>
+                ))}
+              </div>
+            </fieldset>
+            <div className="form-grid">
+              {(
+                [
+                  ['cap', 'Daily maximum (minutes)', 1, 1440],
+                  ['session', 'Focus session (minutes)', 5, 240],
+                  ['pause', 'Break (minutes)', 0, 120],
+                ] as const
+              ).map(([k, title, min, max]) => (
+                <label key={k}>
+                  {title}
+                  <input
+                    type="number"
+                    required
+                    min={min}
+                    max={max}
+                    value={p[k]}
+                    onChange={(e) => set({ ...p, [k]: Number(e.target.value) })}
+                  />
+                </label>
+              ))}
+            </div>
+            <label className="check">
+              <input
+                type="checkbox"
+                checked={p.alerts}
+                onChange={(e) => set({ ...p, alerts: e.target.checked })}
+              />
+              Show in-app reminders
+            </label>
+            <Button disabled={busy}>Save preferences</Button>
+            {errorNode}
+          </form>
+        </section>
+        <div className="stack">
+          <section className="panel">
+            <h2>Appearance</h2>
+            <div className="choices pad">
+              {(['light', 'dark'] as const).map((v) => (
+                <Button
+                  variant="outline"
+                  aria-pressed={workspace.theme === v}
+                  key={v}
+                  onClick={() => workspace.changeTheme(v)}
+                >
+                  {v === 'light' ? <Sun size={15} /> : <Moon size={15} />}{' '}
+                  {v === 'light' ? 'Light' : 'Dark'}
+                </Button>
+              ))}
+            </div>
+          </section>
+          <section className="panel">
+            <h2>Account & storage</h2>
+            <p className="sub">
+              {mode === 'Device'
+                ? 'Device workspace. Records stay in this browser profile.'
+                : mode + ' workspace · ' + identity?.email}
+            </p>
+            {identity && (
+              <div className="actions pad">
+                {!identity.verified && (
+                  <button
+                    className="text-action"
+                    onClick={() =>
+                      void run(async () => {
+                        const [{ auth }, a] = await Promise.all([
+                          import('@/services/firebase'),
+                          import('firebase/auth'),
+                        ])
+                        if (auth.currentUser) await a.sendEmailVerification(auth.currentUser)
+                        report('Verification email requested')
+                      })
+                    }
+                  >
+                    Send verification email
+                  </button>
+                )}
+                <Button
+                  variant="outline"
+                  onClick={() =>
+                    void run(async () => {
+                      const [{ auth }, a] = await Promise.all([
+                        import('@/services/firebase'),
+                        import('firebase/auth'),
+                      ])
+                      await a.signOut(auth)
+                    })
+                  }
+                >
+                  Sign out
+                </Button>
+              </div>
+            )}
+          </section>
         </div>
-        <hr />
-        <h2>Workspace storage</h2>
-        <p>
-          Focus entries and appearance are saved in this browser. Clearing site data removes them.
-        </p>
-      </section>
+      </div>
     </>
   )
 }

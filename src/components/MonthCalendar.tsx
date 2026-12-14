@@ -44,7 +44,7 @@ export function MonthCalendar({ month, selected, entries, onMonth, onSelect }: P
             type="button"
             key={dateKey(day)}
             aria-label={
-              format(day, 'EEEE, MMMM d, yyyy') + (entries[dateKey(day)] ? ', has a focus' : '')
+              format(day, 'EEEE, MMMM d, yyyy') + (entries[dateKey(day)] ? ', has activity' : '')
             }
             aria-current={isToday(day) ? 'date' : undefined}
             aria-pressed={isSameDay(day, selected)}
@@ -61,7 +61,7 @@ export function MonthCalendar({ month, selected, entries, onMonth, onSelect }: P
       </div>
       <div className="calendar-foot">
         <span>
-          <i /> Daily focus
+          <i /> Activity
         </span>
         <button className="text-action" onClick={() => onSelect(new Date())}>
           Go to today

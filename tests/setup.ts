@@ -14,3 +14,10 @@ afterEach(() => {
   localStorage.clear()
   delete document.documentElement.dataset.theme
 })
+if (!globalThis.ResizeObserver) {
+  globalThis.ResizeObserver = class {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  }
+}

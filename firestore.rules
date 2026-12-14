@@ -1,0 +1,28 @@
+rules_version = '2';
+service cloud.firestore {
+ match /databases/{database}/documents {
+  function owner(uid){return request.auth != null && request.auth.uid == uid;}
+  function named(d){return d.title is string && d.title.size()>0 && d.title.size()<=240;}
+  function numberOrNull(v){return v==null || v is int;}
+  match /users/{uid} {
+   allow read: if owner(uid);
+   allow create: if owner(uid) && request.resource.data.keys().hasOnly(['uid','createdAt']) && request.resource.data.uid==uid && request.resource.data.createdAt==request.time;
+   match /{kind}/{key} {
+    function valid(d){
+     return d.id==key && d.updatedAtServer==request.time && (
+      (kind=='tasks' && named(d) && d.status in ['todo','in_progress','completed'] && d.manual in ['','urgent','high','medium','low'] && d.minutes is int && d.minutes>0 && d.minutes<=10080 && numberOrNull(d.due) && numberOrNull(d.completed) && numberOrNull(d.actual) && d.importance is int && d.importance>=0 && d.importance<=100 && d.subtasks is list && d.subtasks.size()<=100 && d.description is string && d.category is string && d.project is string && d.created is int)
+      || (kind=='projects' && named(d) && d.archived is bool && numberOrNull(d.due) && d.start is string)
+      || (kind=='events' && named(d) && d.start is int && d.end is int && d.end>d.start)
+      || (kind=='notes' && named(d) && d.body is string && d.body.size()<=20000 && d.modified is int)
+      || (kind=='preferences' && key=='main' && d.name is string && d.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.end.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.start<d.end && d.days is list && d.days.size()<=7 && d.cap is int && d.cap>0 && d.cap<=1440 && d.session is int && d.session>=5 && d.session<=240 && d.pause is int && d.pause>=0 && d.pause<=120 && d.alerts is bool)
+      || (kind=='plans' && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.slots is list && d.slots.size()<=1440 && d.revision is string && d.savedAt is int)
+      || (kind=='receipts' && d.readAt is int)
+      || (kind=='files' && d.name is string && d.kind in ['project','task'] && d.target is string && d.size>0 && d.size<=5242880)
+     );
+    }
+    allow read,delete: if owner(uid) && kind in ['tasks','projects','events','plans','preferences','notes','files','receipts'];
+    allow create,update: if owner(uid) && valid(request.resource.data);
+   }
+  }
+ }
+}

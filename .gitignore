@@ -24,3 +24,5 @@ credentials*.json
 .DS_Store
 .vscode/
 .idea/
+firebase-export-*/
+ui-debug.log
