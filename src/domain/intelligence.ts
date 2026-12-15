@@ -128,9 +128,9 @@ export function quickParse(raw: string, now = new Date()) {
     title: title.charAt(0).toUpperCase() + title.slice(1),
     due: date ? +date : null,
     minutes: Math.max(1, Math.min(10080, minutes)),
-    category: /assignment/i.test(text)
+    category: /\bassignments?\b/i.test(text)
       ? 'Assignment'
-      : /exam/i.test(text)
+      : /\b(exams?|examination|midterm)\b/i.test(text)
         ? 'Examination'
         : 'Other',
   }

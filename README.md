@@ -1,6 +1,6 @@
 # Dayvia
 
-**Your Day, Your Direction.** An editable personal productivity app by Kyaw Zin Win. Capture an assignment in a sentence, confirm the deadline and estimate, then build a realistic plan around classes, meetings and breaks.
+**Your Day, Your Direction.** An editable personal productivity app by Kyaw Zin Win. Add an assignment in a sentence, see its deadline and suggested priority, then build a realistic plan around classes, meetings and breaks.
 
 ## Start on Windows
 
@@ -11,26 +11,30 @@ npm.cmd ci
 npm.cmd run dev -- --port 5173 --strictPort
 ```
 
-Open http://localhost:5173. Device mode works immediately and stores records in this browser. Use the same browser profile and address as Milestone 1 to access the earlier focus journal under **Notes**. Choose **Review as task** to convert an entry. Relative dates are interpreted from the date of the original note. The original note is retained.
+Open http://localhost:5173. Device mode works immediately and stores records in this browser. Use the same browser profile and address as Milestone 1 to access the earlier focus journal under **Notes**. Choose **Turn into task** to convert an entry. Relative dates are interpreted from the date of the original note. The original note is retained.
 
-### Try the assignment workflow
+### Try the update in three minutes
 
-1. In **Overview**, enter “Finish ML assignment by Friday at 1 pm, 90 minutes.” Select **Review task** and check the local date, time, category and estimate. Without an explicit duration the form suggests 45 minutes. A day without a time defaults to 5 pm. Free text, dates and durations remain editable.
-2. Select **Create task**. It appears in My Tasks and the priority queue. The dashboard uses the currently loaded workspace records.
-3. Set your working hours and breaks in **Settings**. Add a fixed class or meeting in **Calendar**.
-4. In **Smart Planner**, choose a working date before the deadline and select **Generate plan**. Edit start times or remove sessions. **Accept & save plan** places the sessions in the calendar. A draft or discarded revision never replaces the saved plan.
-5. Use **Replan my day** after a missed session. The planner preserves completed tasks’ sessions, accounts for actual minutes you record, and shows work that still does not fit.
+1. On **Overview**, select **Try sample data**. You will see six tasks, a coursework project with a milestone, a note and a lecture on tomorrow’s calendar. The examples use your local date. Sample edits last until you leave or refresh.
+2. Type **Finish ML assignment by Friday at 1 pm, 90 minutes** and select **Add task**. Dayvia saves it to **My Tasks** immediately. The confirmation shows the date, estimate, importance and priority. Select **Why this priority?** for the reasoning, or **Edit task** to change the result. With no duration Dayvia uses 45 minutes. A recognized date without a time defaults to 5 pm.
+3. Compare the graded assignment, the future database exam and optional reading. A distant exam can have high importance while a nearer assignment ranks ahead of it. Open a task and select **Adjust importance or priority** to override either suggestion. Previously saved importance ratings are retained.
+4. In **Settings**, clear **Daily maximum (minutes)** and enter **0200**. Enter **010** for **Break (minutes)**. The fields should show **200** and **10**. Save, switch pages and return to check them. Zero is a valid break.
+5. Open **Smart Planner**. In the sample workspace it starts on tomorrow. Choose **Generate plan**, check that the sessions avoid the 10–11 am lecture shown under **Fixed events**, then **Accept & save plan**. Open **Calendar** and select tomorrow to see the sessions alongside the lecture. Use **Back to my workspace** to return to your own tasks.
 
-## Upgrade your existing GitHub checkout
+### Update your existing GitHub checkout on Windows
 
-Run the following **inside your existing Dayvia repository**, after saving any local edits you want to keep. The ZIP is assumed to be in Downloads. The copy overlays the source files onto the existing checkout. Your repository already has a remote and history.
+Download the update ZIP to Downloads. Open PowerShell in your existing Dayvia repository. Start from your pushed version with a clean working tree. The ZIP includes the complete editable project and a Git patch against the previous Dayvia MVP.
 
 ```powershell
 git status --short --branch
-$dayviaZip = Join-Path "$env:USERPROFILE\Downloads" "Dayvia-MVP.zip"
-$dayviaUpdate = Join-Path $env:TEMP ("dayvia-update-" + [guid]::NewGuid())
-Expand-Archive -LiteralPath $dayviaZip -DestinationPath $dayviaUpdate
-Get-ChildItem -LiteralPath (Join-Path $dayviaUpdate "dayvia") -Force | Copy-Item -Destination . -Recurse -Force
+git switch -c feature/task-capture
+$zip = Join-Path "$env:USERPROFILE\Downloads" "Dayvia-Task-Update.zip"
+$update = Join-Path $env:TEMP ("dayvia-update-" + [guid]::NewGuid())
+Expand-Archive -LiteralPath $zip -DestinationPath $update
+$patch = Join-Path $update "dayvia-update.patch"
+git apply --check --index "$patch"
+if ($LASTEXITCODE -ne 0) { throw "Patch check failed. Compare your checkout with the dayvia folder in the ZIP." }
+git apply --index "$patch"
 npm.cmd ci
 npm.cmd test
 npm.cmd run lint
@@ -38,19 +42,15 @@ npm.cmd run build
 npm.cmd run dev -- --port 5173 --strictPort
 ```
 
-After reviewing the running app, stop Vite with Ctrl+C and inspect your changes.
+Open http://localhost:5173. After testing, press Ctrl+C. The patch stages its changes. If you made more edits, stage the files you intend to include.
 
 ```powershell
-git status
-git diff --stat
-git add .
-git diff --cached --check
 git diff --cached --stat
-git commit -m "feat: build deadline-aware task planning and Firebase workspaces"
-git push
+git commit -m "Improve task capture, priority explanations and sample workspace"
+git push -u origin feature/task-capture
 ```
 
-Use `git push -u origin main` for a main branch with no upstream. Your existing Git identity and remote apply. Environment files, service keys, build outputs, emulator exports and local databases are excluded in .gitignore.
+On GitHub, use **Compare & pull request** to review the branch and merge it when ready. To run a separate copy, extract the ZIP, open its **dayvia** folder and use the start commands above.
 
 ## What is included
 
@@ -66,9 +66,9 @@ Use `git push -u origin main` for a main branch with no upstream. Your existing 
 
 ## Screenshots
 
-![Overview with an assignment and its deadline](docs/overview.jpg)
+![Sample workspace with an assignment and its priority queue](docs/overview.jpg)
 
-![Accepted 90-minute assignment plan](docs/planner.jpg)
+![Accepted sample schedule around the fixed lecture](docs/planner.jpg)
 
 ## Where to edit
 
@@ -78,7 +78,9 @@ Use `git push -u origin main` for a main branch with no upstream. Your existing 
 | Colors, typography, spacing and mobile layout | `src/styles/app.css` |
 | Navigation and route mapping | `src/components/layout/Shell.tsx`, `src/App.tsx` |
 | Task form, fields and validation | `src/features/Tasks.tsx`, `src/domain/model.ts` |
-| Quick capture, priority weights, workload and time allocation | `src/domain/intelligence.ts` |
+| Sentence capture and confirmation | `src/features/QuickCapture.tsx` |
+| Importance signals, deadline weights and planning | `src/domain/importance.ts`, `src/domain/intelligence.ts` |
+| Sample records and dates | `src/services/sample.ts` |
 | Plan review and recovery | `src/features/Planner.tsx` |
 | Sign-in and cloud configuration | `src/features/Auth.tsx`, `src/services/firebase.ts`, `src/services/session.tsx` |
 | Device persistence and repository interface | `src/services/repository.ts` |
@@ -87,7 +89,7 @@ Use `git push -u origin main` for a main branch with no upstream. Your existing 
 
 ## How the planner works
 
-The engine uses deterministic rules. It weights deadline urgency at 65% and importance at 35%. A manual priority changes the ranking band, and the numeric score and deadline break ties. The parser recognizes English weekdays, today/tomorrow, ISO dates, 12/24-hour times and durations in hours or minutes. Review unusual or ambiguous phrasing in the structured form.
+The engine uses local rules. It looks at the title, notes, category and project to suggest importance. Optional work scores 25, neutral work 50, project work 65, assessed coursework or explicitly important work 80, exams 90, and team-blocking work 95. Optional wording takes precedence. It weights deadline urgency at 65% and importance at 35%. A manual priority changes the ranking band, and the numeric score and deadline break ties. The parser recognizes English weekdays, today/tomorrow, ISO dates, 12/24-hour times and durations in hours or minutes. Review unusual or ambiguous phrasing in the structured form.
 
 For a chosen date, the planner intersects working hours with the remaining day, subtracts fixed events and protected sessions, and applies the daily maximum. It splits remaining estimates into focus sessions. It stops at deadlines and leaves conflicts visible. Work already booked in eligible future sessions on other dates counts toward the estimate. The workload ratio compares the entire remaining open queue with available minutes on the selected day. It is a planning heuristic. Completion rates use tasks due in the selected period; on-time rates use completed tasks with deadlines. Estimated/actual totals include completed tasks with an actual duration recorded.
 

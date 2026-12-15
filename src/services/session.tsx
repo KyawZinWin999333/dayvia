@@ -1,6 +1,15 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from 'react'
+import {
+  createContext,
+  useContext,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  type ReactNode,
+} from 'react'
 import { localRepository, type Repository } from './repository'
 import { emptyData, defaults, type Data } from '@/domain/model'
+import { createSampleWorkspace } from './sample'
 const cloud =
   import.meta.env.MODE === 'emulator' ||
   import.meta.env.VITE_USE_EMULATORS === 'true' ||
@@ -10,7 +19,9 @@ type Identity = { uid: string; email: string; verified: boolean }
 type Session = {
   repo: Repository
   identity: Identity | null
-  mode: 'Device' | 'Firebase' | 'Emulator'
+  mode: 'Device' | 'Firebase' | 'Emulator' | 'Sample'
+  sampleBlobs?: Map<string, Blob>
+  switchSample: () => void
   data: Data
   now: number
   report: (text: string) => void
@@ -95,7 +106,26 @@ export function SessionProvider({ children, login }: { children: ReactNode; logi
     )
   if (!adapter) return <>{login}</>
   return (
-    <DataProvider key={user?.uid || 'local'} repo={adapter} identity={user}>
+    <WorkspaceSelector key={user?.uid || 'local'} repo={adapter} identity={user}>
+      {children}
+    </WorkspaceSelector>
+  )
+}
+type WorkspaceProps = { repo: Repository; identity: Identity | null; children: ReactNode }
+function WorkspaceSelector({ repo, identity, children }: WorkspaceProps) {
+  const [sample, setSample] = useState<ReturnType<typeof createSampleWorkspace> | null>(null)
+  const switchSample = useCallback(
+    () => setSample((current) => (current ? null : createSampleWorkspace())),
+    [],
+  )
+  return (
+    <DataProvider
+      key={sample ? 'sample' : 'personal'}
+      repo={sample?.repo ?? repo}
+      identity={sample ? null : identity}
+      sampleBlobs={sample?.blobs}
+      switchSample={switchSample}
+    >
       {children}
     </DataProvider>
   )
@@ -104,11 +134,9 @@ function DataProvider({
   repo,
   identity,
   children,
-}: {
-  repo: Repository
-  identity: Identity | null
-  children: ReactNode
-}) {
+  sampleBlobs,
+  switchSample,
+}: WorkspaceProps & Pick<Session, 'sampleBlobs' | 'switchSample'>) {
   const [data, setData] = useState<Data | null>(null),
     [issue, setIssue] = useState(''),
     [toast, report] = useState(''),
@@ -141,13 +169,17 @@ function DataProvider({
       data: data || emptyData(),
       now,
       report,
-      mode: !cloud
-        ? 'Device'
-        : import.meta.env.MODE === 'emulator' || import.meta.env.VITE_USE_EMULATORS === 'true'
-          ? 'Emulator'
-          : 'Firebase',
+      sampleBlobs,
+      switchSample,
+      mode: sampleBlobs
+        ? 'Sample'
+        : !cloud
+          ? 'Device'
+          : import.meta.env.MODE === 'emulator' || import.meta.env.VITE_USE_EMULATORS === 'true'
+            ? 'Emulator'
+            : 'Firebase',
     }),
-    [repo, identity, data, now],
+    [repo, identity, data, now, sampleBlobs, switchSample],
   )
   if (issue)
     return (

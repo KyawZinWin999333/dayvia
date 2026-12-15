@@ -9,7 +9,6 @@ import {
   Folder,
   Layers,
   ListChecks,
-  Plus,
   Sparkles,
 } from 'lucide-react'
 import {
@@ -28,20 +27,12 @@ import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
 import { Empty, Heading } from '@/components/common'
 import { useSession } from '@/services/session'
-import {
-  dailyCounts,
-  dayKey,
-  duration,
-  generate,
-  quickParse,
-  ranked,
-  score,
-} from '@/domain/intelligence'
-import { levels, newTask, type Task } from '@/domain/model'
+import { dailyCounts, dayKey, duration, generate, ranked, score } from '@/domain/intelligence'
+import { levels, type Task } from '@/domain/model'
+import { QuickCapture } from '@/features/QuickCapture'
 import { TaskRow, type OpenTask } from '@/features/Tasks'
 export function Overview({ open }: { open: OpenTask }) {
-  const { data, now, prefs } = useSession(),
-    [text, set] = useState('')
+  const { data, now, prefs, mode, switchSample } = useSession()
   const counts = dailyCounts(data.tasks, now),
     order = ranked(data.tasks, now),
     queue = order.slice(0, 3)
@@ -67,15 +58,18 @@ export function Overview({ open }: { open: OpenTask }) {
     { name: 'Pending', n: counts.pending, Icon: Clock3, style: 'sand' },
     { name: 'Overdue', n: counts.overdue, Icon: Flag, style: 'rose' },
   ]
-  function capture() {
-    if (!text.trim()) return
-    open({ ...newTask(), ...quickParse(text, new Date(now)), description: text.trim() })
-  }
   return (
     <>
       <Heading
         title={prefs.name ? 'Your overview, ' + prefs.name : 'Your overview'}
         subtitle={format(now, 'EEEE, d MMMM yyyy')}
+        action={
+          mode !== 'Sample' && (
+            <Button variant="outline" onClick={switchSample}>
+              Try sample data
+            </Button>
+          )
+        }
       />
       <section className="capture">
         <div className="capture-art" aria-hidden="true">
@@ -89,25 +83,7 @@ export function Overview({ open }: { open: OpenTask }) {
             <Sparkles size={15} /> Quick capture
           </div>
           <h2>What’s on your list?</h2>
-          <form
-            onSubmit={(e) => {
-              e.preventDefault()
-              capture()
-            }}
-          >
-            <input
-              aria-label="Describe a task"
-              maxLength={500}
-              placeholder="Finish ML assignment by Friday at 1 pm, 90 minutes"
-              value={text}
-              onChange={(e) => set(e.target.value)}
-            />
-            <Button disabled={!text.trim()}>
-              <Plus size={16} />
-              Review task
-            </Button>
-          </form>
-          <small>Include a deadline and duration. You can edit both before saving.</small>
+          <QuickCapture open={open} />
         </div>
       </section>
       <div className="metrics">

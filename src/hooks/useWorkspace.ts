@@ -27,23 +27,25 @@ function readTheme(): Theme {
     return 'light'
   }
 }
-export function useWorkspace() {
-  const [entries, setEntries] = useState<Entries>(readEntries)
+export function useWorkspace(sample = false) {
+  const [entries, setEntries] = useState<Entries>(() => (sample ? {} : readEntries()))
   const [theme, setTheme] = useState<Theme>(readTheme)
   const [message, setMessage] = useState('')
   useEffect(() => {
+    if (sample) return
     const sync = () => {
       setEntries(readEntries())
       setTheme(readTheme())
     }
     window.addEventListener('storage', sync)
     return () => window.removeEventListener('storage', sync)
-  }, [])
+  }, [sample])
   useEffect(() => {
     document.documentElement.dataset.theme = theme
   }, [theme])
   function changeTheme(next: Theme) {
     setTheme(next)
+    if (sample) return
     try {
       localStorage.setItem(themeKey, next)
       setMessage('')
@@ -54,8 +56,10 @@ export function useWorkspace() {
   function saveFocus(day: Date, value: string) {
     const key = dateKey(day)
     const trimmed = value.trim()
-    if (trimmed) localStorage.setItem(focusPrefix + key, trimmed)
-    else localStorage.removeItem(focusPrefix + key)
+    if (!sample) {
+      if (trimmed) localStorage.setItem(focusPrefix + key, trimmed)
+      else localStorage.removeItem(focusPrefix + key)
+    }
     setEntries((previous) => {
       const next = { ...previous }
       if (trimmed) next[key] = trimmed

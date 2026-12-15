@@ -42,7 +42,14 @@ export async function blobOperation(
   action: 'get' | 'put' | 'delete',
   key: string,
   file?: File,
+  sampleBlobs?: Map<string, Blob>,
 ) {
+  if (sampleBlobs) {
+    if (action === 'get') return sampleBlobs.get(key)
+    if (action === 'delete') sampleBlobs.delete(key)
+    else if (file) sampleBlobs.set(key, file)
+    return
+  }
   if (!uid) return localFile(action, key, file)
   const [{ bucket }, s] = await Promise.all([
     import('@/services/firebase'),
@@ -66,7 +73,7 @@ export async function blobOperation(
   return s.getBlob(ref, 5242880)
 }
 export function Files({ target, kind }: { target: string; kind: 'project' | 'task' }) {
-  const { data, identity, repo } = useSession(),
+  const { data, identity, repo, sampleBlobs } = useSession(),
     input = useRef<HTMLInputElement>(null),
     { run, busy, errorNode } = useSubmit()
   const [preview, setPreview] = useState<{ url: string; file: Attachment } | null>(null)
@@ -89,16 +96,16 @@ export function Files({ target, kind }: { target: string; kind: 'project' | 'tas
       size: file.size,
       created: Date.now(),
     }
-    await blobOperation(identity?.uid, 'put', meta.id, file)
+    await blobOperation(identity?.uid, 'put', meta.id, file, sampleBlobs)
     try {
       await repo.put('files', meta)
     } catch (e) {
-      await blobOperation(identity?.uid, 'delete', meta.id)
+      await blobOperation(identity?.uid, 'delete', meta.id, undefined, sampleBlobs)
       throw e
     }
   }
   async function open(f: Attachment, download: boolean) {
-    const blob = await blobOperation(identity?.uid, 'get', f.id)
+    const blob = await blobOperation(identity?.uid, 'get', f.id, undefined, sampleBlobs)
     if (!blob) throw Error('File contents are unavailable.')
     const url = URL.createObjectURL(blob)
     if (download) {
@@ -159,7 +166,7 @@ export function Files({ target, kind }: { target: string; kind: 'project' | 'tas
             aria-label={'Delete ' + f.name}
             onClick={() =>
               void run(async () => {
-                await blobOperation(identity?.uid, 'delete', f.id)
+                await blobOperation(identity?.uid, 'delete', f.id, undefined, sampleBlobs)
                 await repo.remove('files', f.id)
               })
             }

@@ -6,10 +6,20 @@ import { useSession } from '@/services/session'
 import { Button } from '@/components/ui/button'
 import { Heading, useSubmit } from '@/components/common'
 import type { Workspace } from '@/hooks/useWorkspace'
+const minuteFields = [
+  ['cap', 'Daily maximum (minutes)', 1, 1440],
+  ['session', 'Focus session (minutes)', 5, 240],
+  ['pause', 'Break (minutes)', 0, 120],
+] as const
 export function Settings({ workspace }: { workspace: Workspace }) {
-  const { prefs, repo, identity, mode, report } = useSession(),
+  const { prefs, repo, identity, mode, report, sampleBlobs } = useSession(),
     [p, set] = useState({ ...prefs }),
     { busy, run, errorNode } = useSubmit()
+  const [minutes, setMinutes] = useState({
+    cap: String(prefs.cap),
+    session: String(prefs.session),
+    pause: String(prefs.pause),
+  })
   const [photo, choosePhoto] = useState<File | null>(null)
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   return (
@@ -23,7 +33,21 @@ export function Settings({ workspace }: { workspace: Workspace }) {
               e.preventDefault()
               void run(async () => {
                 if (p.end <= p.start) throw Error('Working hours must end after they start.')
-                let next = p
+                const values = {
+                  cap: Number(minutes.cap),
+                  session: Number(minutes.session),
+                  pause: Number(minutes.pause),
+                }
+                for (const [key, label, min, max] of minuteFields) {
+                  if (
+                    !/^\d+$/.test(minutes[key]) ||
+                    !Number.isInteger(values[key]) ||
+                    values[key] < min ||
+                    values[key] > max
+                  )
+                    throw Error(label + ' must be a whole number from ' + min + ' to ' + max + '.')
+                }
+                let next = { ...p, ...values }
                 if (photo) {
                   if (
                     !['image/jpeg', 'image/png', 'image/webp'].includes(photo.type) ||
@@ -32,21 +56,27 @@ export function Settings({ workspace }: { workspace: Workspace }) {
                   )
                     throw Error('Choose a JPG, PNG or WebP up to 5 MB.')
                   const key = id()
-                  await blobOperation(identity?.uid, 'put', key, photo)
-                  next = { ...p, avatar: key }
+                  await blobOperation(identity?.uid, 'put', key, photo, sampleBlobs)
+                  next = { ...next, avatar: key }
                 }
                 try {
                   await repo.put('preferences', next)
                 } catch (e) {
                   if (photo && next.avatar)
-                    await blobOperation(identity?.uid, 'delete', next.avatar)
+                    await blobOperation(
+                      identity?.uid,
+                      'delete',
+                      next.avatar,
+                      undefined,
+                      sampleBlobs,
+                    )
                   throw e
                 }
                 choosePhoto(null)
                 set(next)
                 report('Preferences saved')
                 if (prefs.avatar && next.avatar !== prefs.avatar)
-                  await blobOperation(identity?.uid, 'delete', prefs.avatar)
+                  await blobOperation(identity?.uid, 'delete', prefs.avatar, undefined, sampleBlobs)
               })
             }}
           >
@@ -107,22 +137,19 @@ export function Settings({ workspace }: { workspace: Workspace }) {
               </div>
             </fieldset>
             <div className="form-grid">
-              {(
-                [
-                  ['cap', 'Daily maximum (minutes)', 1, 1440],
-                  ['session', 'Focus session (minutes)', 5, 240],
-                  ['pause', 'Break (minutes)', 0, 120],
-                ] as const
-              ).map(([k, title, min, max]) => (
+              {minuteFields.map(([k, title, min, max]) => (
                 <label key={k}>
                   {title}
                   <input
-                    type="number"
+                    type="text"
+                    inputMode="numeric"
                     required
-                    min={min}
-                    max={max}
-                    value={p[k]}
-                    onChange={(e) => set({ ...p, [k]: Number(e.target.value) })}
+                    pattern="[0-9]+"
+                    title={'Whole minutes from ' + min + ' to ' + max}
+                    value={minutes[k]}
+                    onChange={(e) =>
+                      setMinutes({ ...minutes, [k]: e.target.value.replace(/^0+(?=\d)/, '') })
+                    }
                   />
                 </label>
               ))}
@@ -161,7 +188,9 @@ export function Settings({ workspace }: { workspace: Workspace }) {
             <p className="sub">
               {mode === 'Device'
                 ? 'Device workspace. Records stay in this browser profile.'
-                : mode + ' workspace · ' + identity?.email}
+                : mode === 'Sample'
+                  ? 'Practice workspace. Changes last until you leave or reload.'
+                  : mode + ' workspace · ' + identity?.email}
             </p>
             {identity && (
               <div className="actions pad">

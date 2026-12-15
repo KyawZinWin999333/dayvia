@@ -13,6 +13,7 @@ import {
   type Level,
 } from '@/domain/model'
 import { score, ranked, duration, localInput } from '@/domain/intelligence'
+import { withImportance, suggestImportance, importanceBand } from '@/domain/importance'
 import { useSession } from '@/services/session'
 import { Files } from './Files'
 export type OpenTask = (task?: Task) => void
@@ -26,7 +27,10 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
   function field<K extends keyof Task>(k: K, v: Task[K]) {
     update((p) => ({ ...p, [k]: v }))
   }
-  const priority = score(task, now)
+  const evaluated = withImportance(task)
+  const suggested = suggestImportance(task)
+  const automatic = task.importanceMode === 'auto'
+  const priority = score(evaluated, now)
   async function save() {
     if (
       !task.title.trim() ||
@@ -37,7 +41,7 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
     )
       throw Error('Check the task title, deadline and estimated duration.')
     await repo.put('tasks', {
-      ...task,
+      ...evaluated,
       title: task.title.trim(),
       category: task.category.trim() || 'Other',
       completed: task.status === 'completed' ? (task.completed ?? Date.now()) : null,
@@ -46,7 +50,7 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
     close()
   }
   return (
-    <Modal title={existing ? 'Edit task' : 'Review new task'} close={close}>
+    <Modal title={existing ? 'Edit task' : 'New task'} close={close}>
       <form
         onSubmit={(e) => {
           e.preventDefault()
@@ -85,81 +89,133 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
               onChange={(e) => field('minutes', Number(e.target.value))}
             />
           </label>
-          <label>
-            Priority
-            <select
-              value={task.manual}
-              onChange={(e) => field('manual', e.target.value as Level | '')}
-            >
-              <option value="">Automatic</option>
-              {levels.map((v) => (
-                <option key={v} value={v}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Importance ({task.importance}/100)
-            <input
-              type="range"
-              min="0"
-              max="100"
-              value={task.importance}
-              onChange={(e) => field('importance', Number(e.target.value))}
-            />
-          </label>
-          <label>
-            Category
-            <input
-              list="categories"
-              maxLength={80}
-              value={task.category}
-              onChange={(e) => field('category', e.target.value)}
-            />
-            <datalist id="categories">
-              {[...new Set([...categories, ...data.tasks.map((t) => t.category)])].map((c) => (
-                <option key={c}>{c}</option>
-              ))}
-            </datalist>
-          </label>
-          <label>
-            Project
-            <select value={task.project} onChange={(e) => field('project', e.target.value)}>
-              <option value="">No project</option>
-              {data.projects
-                .filter((p) => !p.archived || p.id === task.project)
-                .map((p) => (
-                  <option key={p.id} value={p.id}>
-                    {p.title}
+        </div>
+        <section className="task-analysis" aria-label="Task analysis">
+          <div>
+            <b>
+              {importanceBand(evaluated.importance)} importance · {evaluated.importance}/100
+            </b>
+            <small>{automatic ? suggested.reason : 'Your saved importance rating.'}</small>
+          </div>
+          <div>
+            <b className="capitalize">
+              {priority.level} priority{!task.manual && ' · ' + priority.value + '/100'}
+            </b>
+            <small>
+              {task.manual
+                ? 'You chose this priority.'
+                : 'Deadline urgency counts for 65% and importance for 35%.'}{' '}
+              {task.due === null
+                ? 'No deadline set.'
+                : 'Due ' + format(task.due, 'EEE, d MMM · h:mm a') + '.'}
+            </small>
+          </div>
+          <details>
+            <summary>Adjust importance or priority</summary>
+            <div className="form-grid">
+              <label>
+                Importance setting
+                <select
+                  value={automatic ? 'auto' : 'manual'}
+                  onChange={(e) =>
+                    update((t) => ({
+                      ...t,
+                      importanceMode: e.target.value as 'auto' | 'manual',
+                      importance: evaluated.importance,
+                    }))
+                  }
+                >
+                  <option value="auto">Suggested by Dayvia</option>
+                  <option value="manual">Set myself</option>
+                </select>
+              </label>
+              <label>
+                Priority setting
+                <select
+                  value={task.manual}
+                  onChange={(e) => field('manual', e.target.value as Level | '')}
+                >
+                  <option value="">Automatic</option>
+                  {levels.map((v) => (
+                    <option key={v} value={v}>
+                      {v}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </div>
+            {!automatic && (
+              <label>
+                My importance ({task.importance}/100)
+                <input
+                  type="range"
+                  min="0"
+                  max="100"
+                  value={task.importance}
+                  onChange={(e) => field('importance', Number(e.target.value))}
+                />
+              </label>
+            )}
+          </details>
+        </section>
+        <details className="task-details">
+          <summary>Category, project and progress</summary>
+          <div className="form-grid">
+            <label>
+              Category
+              <input
+                list="categories"
+                maxLength={80}
+                value={task.category}
+                onChange={(e) => field('category', e.target.value)}
+              />
+              <datalist id="categories">
+                {[...new Set([...categories, ...data.tasks.map((t) => t.category)])].map((c) => (
+                  <option key={c}>{c}</option>
+                ))}
+              </datalist>
+            </label>
+            <label>
+              Project
+              <select value={task.project} onChange={(e) => field('project', e.target.value)}>
+                <option value="">No project</option>
+                {data.projects
+                  .filter((p) => !p.archived || p.id === task.project)
+                  .map((p) => (
+                    <option key={p.id} value={p.id}>
+                      {p.title}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label>
+              Status
+              <select
+                value={task.status}
+                onChange={(e) => field('status', e.target.value as Status)}
+              >
+                {Object.entries(statusLabel).map(([k, v]) => (
+                  <option key={k} value={k}>
+                    {v}
                   </option>
                 ))}
-            </select>
-          </label>
-          <label>
-            Status
-            <select value={task.status} onChange={(e) => field('status', e.target.value as Status)}>
-              {Object.entries(statusLabel).map(([k, v]) => (
-                <option key={k} value={k}>
-                  {v}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Actual minutes
-            <input
-              type="number"
-              min="0"
-              max="10080"
-              placeholder="Optional"
-              value={task.actual ?? ''}
-              onChange={(e) =>
-                field('actual', e.target.value === '' ? null : Number(e.target.value))
-              }
-            />
-          </label>
-        </div>
+              </select>
+            </label>
+            <label>
+              Actual minutes
+              <input
+                type="number"
+                min="0"
+                max="10080"
+                placeholder="Optional"
+                value={task.actual ?? ''}
+                onChange={(e) =>
+                  field('actual', e.target.value === '' ? null : Number(e.target.value))
+                }
+              />
+            </label>
+          </div>
+        </details>
         <label>
           Description & notes
           <textarea
@@ -220,12 +276,6 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
             </Button>
           </div>
         </details>
-        <p className="callout">
-          <strong className="capitalize">
-            {priority.level} · {priority.value}/100
-          </strong>{' '}
-          {priority.reason}
-        </p>
         {errorNode}
         <div className="editor-actions">
           {existing && (
@@ -236,7 +286,7 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
           <Button type="button" variant="outline" onClick={close}>
             Cancel
           </Button>
-          <Button disabled={busy}>{existing ? 'Save changes' : 'Create task'}</Button>
+          <Button disabled={busy}>{existing ? 'Save changes' : 'Add task'}</Button>
         </div>
         {remove && (
           <div className="confirm">
