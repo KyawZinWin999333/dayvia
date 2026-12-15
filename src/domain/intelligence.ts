@@ -1,4 +1,4 @@
-import { addDays, addWeeks, format, isBefore, isSameDay, setDay, startOfDay } from 'date-fns'
+import { format, isSameDay } from 'date-fns'
 import {
   levels,
   defaultThresholds,
@@ -75,63 +75,7 @@ export function ranked(tasks: Task[], now = Date.now(), thresholds = defaultThre
       )
     })
 }
-const names = ['sunday', 'monday', 'tuesday', 'wednesday', 'thursday', 'friday', 'saturday']
-export function quickParse(raw: string, now = new Date()) {
-  const text = raw.trim()
-  const dayMatch =
-    /\b(?:(upcoming|this|next)\s+)?(sunday|monday|tuesday|wednesday|thursday|friday|saturday|tomorrow|today)\b/i.exec(
-      text,
-    )
-  const explicit = /\b(\d{4}-\d{2}-\d{2})\b/.exec(text)
-  const clock = /\b(1[0-2]|0?[1-9])(?::([0-5]\d))?\s*(am|pm)\b/i.exec(text)
-  const time24 = clock ? null : /\b([01]?\d|2[0-3]):([0-5]\d)\b/.exec(text)
-  const estimate = /\b(\d{1,4})\s*(minutes?|mins?|hours?|hrs?)\b/i.exec(text)
-  let date: Date | null = null
-  if (explicit) {
-    const d = new Date(explicit[1] + 'T12:00:00')
-    if (Number.isFinite(+d) && format(d, 'yyyy-MM-dd') === explicit[1]) date = d
-  } else if (dayMatch) {
-    const name = dayMatch[2].toLowerCase()
-    if (name === 'today' || name === 'tomorrow') date = addDays(now, name === 'today' ? 0 : 1)
-    else {
-      date = setDay(now, names.indexOf(name), { weekStartsOn: 1 })
-      if (dayMatch[1]?.toLowerCase() === 'next' || isBefore(startOfDay(date), startOfDay(now)))
-        date = addWeeks(date, 1)
-    }
-  }
-  if (date) {
-    const h = clock
-      ? (Number(clock[1]) % 12) + (clock[3].toLowerCase() === 'pm' ? 12 : 0)
-      : time24
-        ? Number(time24[1])
-        : 17
-    date.setHours(h, Number(clock?.[2] || time24?.[2] || 0), 0, 0)
-  }
-  const indices = [
-    dayMatch?.index,
-    explicit?.index,
-    clock?.index,
-    time24?.index,
-    estimate?.index,
-  ].filter((i): i is number => i !== undefined && i > 0)
-  const head = indices.length ? text.slice(0, Math.min(...indices)) : text
-  const title =
-    head
-      .replace(/^(?:i (?:have|need|want) to |please (?:remind me to )?|remind me to )/i, '')
-      .replace(/\s*(?:[,;–-]|\b(?:by|on|at|due|for|deadline is))\s*$/i, '')
-      .trim() || text
-  const minutes = estimate ? Number(estimate[1]) * (/^h/i.test(estimate[2]) ? 60 : 1) : 45
-  return {
-    title: title.charAt(0).toUpperCase() + title.slice(1),
-    due: date ? +date : null,
-    minutes: Math.max(1, Math.min(10080, minutes)),
-    category: /\bassignments?\b/i.test(text)
-      ? 'Assignment'
-      : /\b(exams?|examination|midterm)\b/i.test(text)
-        ? 'Examination'
-        : 'Other',
-  }
-}
+export {quickParse} from './capture'
 export const atTime = (day: string, time: string) => new Date(day + 'T' + time + ':00').getTime()
 export const clockText = (t: number) => format(t, 'HH:mm')
 export const localInput = (t: number | null) => (t === null ? '' : format(t, "yyyy-MM-dd'T'HH:mm"))

@@ -1,3 +1,4 @@
+import { parseCapture } from '@/domain/capture'
 import { useState } from 'react'
 import { format } from 'date-fns'
 import { Check, Clock3, Plus, Search } from 'lucide-react'
@@ -17,7 +18,15 @@ import { withImportance, suggestImportance, importanceBand } from '@/domain/impo
 import { useSession } from '@/services/session'
 import { Files } from './Files'
 export type OpenTask = (task?: Task) => void
-export function TaskEditor({ initial, close }: { initial: Task; close: () => void }) {
+export function TaskEditor({
+  initial,
+  close,
+  onSaved,
+}: {
+  initial: Task
+  close: () => void
+  onSaved?: () => void
+}) {
   const { repo, data, report, now, prefs } = useSession(),
     existing = data.tasks.some((t) => t.id === initial.id)
   const [task, update] = useState({ ...initial }),
@@ -27,6 +36,23 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
   function field<K extends keyof Task>(k: K, v: Task[K]) {
     update((p) => ({ ...p, [k]: v }))
   }
+  // A legacy capture can have the entire sentence saved as the title.
+  // Suggest a correction against its original day, never rewrite a record on load.
+  const legacy =
+    existing &&
+    initial.description &&
+    initial.title.toLowerCase() === initial.description.trim().toLowerCase()
+      ? parseCapture(initial.description, new Date(initial.created))
+      : null
+  const repair =
+    legacy &&
+    !legacy.error &&
+    legacy.fields.due !== null &&
+    legacy.fields.title !== initial.title &&
+    task.title === initial.title &&
+    task.due === initial.due
+      ? legacy.fields
+      : null
   const evaluated = withImportance(task)
   const suggested = suggestImportance(task)
   const automatic = task.importanceMode === 'auto'
@@ -34,6 +60,7 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
   async function save() {
     if (
       !task.title.trim() ||
+      task.title.trim().length > 240 ||
       !Number.isInteger(task.minutes) ||
       task.minutes < 1 ||
       task.minutes > 10080 ||
@@ -46,6 +73,7 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
       category: task.category.trim() || 'Other',
       completed: task.status === 'completed' ? (task.completed ?? Date.now()) : null,
     })
+    onSaved?.()
     report(existing ? 'Task updated' : 'Task added to your workspace')
     close()
   }
@@ -57,6 +85,28 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
           void run(save)
         }}
       >
+        {repair && (
+          <div className="capture-repair">
+            <strong>Suggested correction</strong>
+            <p>
+              {repair.title} · {format(repair.due!, 'EEE, d MMM yyyy · h:mm a')} · {repair.category}
+            </p>
+            <button
+              type="button"
+              className="text-action"
+              onClick={() =>
+                update((t) => ({
+                  ...t,
+                  title: repair.title,
+                  due: repair.due,
+                  category: t.category === 'Other' ? repair.category : t.category,
+                }))
+              }
+            >
+              Use suggested details
+            </button>
+          </div>
+        )}
         <label>
           Task title
           <input
