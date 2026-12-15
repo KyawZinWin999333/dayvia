@@ -1651,3 +1651,57 @@ button:hover .plain-title,
 .task-details[open] .form-grid {
   margin-top: 12px;
 }
+.team-board {
+  display: grid;
+  gap: 22px;
+}
+.team-board > section,
+.team-board > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.team-board h3 {
+  font-weight: 650;
+  font-size: 1.08rem;
+}
+.team-board small,
+.team-invites small {
+  display: block;
+  color: var(--muted);
+}
+.team-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--border);
+  overflow-wrap: anywhere;
+}
+.team-row > div:first-child {
+  min-width: 0;
+  flex: 1 1 150px;
+}
+.team-row .actions {
+  flex-wrap: wrap;
+}
+.team-row select {
+  width: auto;
+  min-height: 35px;
+  padding: 6px 10px;
+}
+.team-invites {
+  margin-bottom: 16px;
+}
+.team-board form {
+  margin-top: 16px;
+}
+.project-tabs {
+  flex-wrap: wrap;
+  max-width: 100%;
+}
+.team-board > div:first-child > .text-action {
+  display: block;
+  margin-top: 6px;
+}

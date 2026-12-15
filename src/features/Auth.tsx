@@ -34,6 +34,26 @@ export function Auth() {
       setBusy(false)
     }
   }
+  async function google() {
+    setBusy(true)
+    setMessage('')
+    try {
+      const [{ auth }, a] = await Promise.all([
+        import('@/services/firebase'),
+        import('firebase/auth'),
+      ])
+      await a.signInWithPopup(auth, new a.GoogleAuthProvider())
+    } catch (e) {
+      const code = (e as { code?: string }).code
+      setMessage(
+        code === 'auth/popup-closed-by-user'
+          ? 'Google sign-in cancelled.'
+          : 'Google sign-in is unavailable. Check your connection or use email and password.',
+      )
+    } finally {
+      setBusy(false)
+    }
+  }
   return (
     <main className="auth-page">
       <section className="panel">
@@ -84,6 +104,11 @@ export function Auth() {
                   : 'Sign in'}
           </Button>
         </form>
+        {page !== 'reset' && import.meta.env.VITE_GOOGLE_SIGN_IN === 'true' && (
+          <Button variant="outline" disabled={busy} onClick={() => void google()}>
+            Continue with Google
+          </Button>
+        )}
         <div className="actions">
           {(['login', 'register', 'reset'] as const)
             .filter((s) => s !== page)

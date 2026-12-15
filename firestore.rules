@@ -4,17 +4,96 @@ service cloud.firestore {
   function owner(uid){return request.auth != null && request.auth.uid == uid;}
   function named(d){return d.title is string && d.title.size()>0 && d.title.size()<=240;}
   function numberOrNull(v){return v==null || v is int;}
+  function signedIn() { return request.auth != null; }
+  function verified(email) {
+    return signedIn() && request.auth.token.email_verified == true
+      && request.auth.token.email.lower() == email;
+  }
+  function team(id) { return get(/databases/$(database)/documents/teams/$(id)).data; }
+  function belongs(d) {
+    return signedIn() && d.roles[request.auth.uid] in ['viewer','editor'];
+  }
+  function edits(d) { return signedIn() && d.roles[request.auth.uid] == 'editor'; }
+  function validTeam(d) {
+    return d.keys().hasOnly(['title','description','due','owner','roles','emails'])
+      && named(d) && d.description is string && d.description.size() <= 5000
+      && numberOrNull(d.due) && d.roles is map && d.emails is map
+      && d.roles.size() <= 50 && d.roles.keys().toSet() == d.emails.keys().toSet()
+      && d.roles.values().hasOnly(['viewer','editor']) && d.roles[d.owner] == 'editor';
+  }
+  function accepting(id, before, after) {
+    let uid = request.auth.uid;
+    let email = request.auth.token.email.lower();
+    let inviteId = id + '_' + email;
+    let invite = get(/databases/$(database)/documents/teamInvites/$(inviteId)).data;
+    return verified(email) && !(uid in before.roles)
+      && after.diff(before).affectedKeys().hasOnly(['roles','emails'])
+      && after.roles.diff(before.roles).affectedKeys().hasOnly([uid])
+      && after.emails.diff(before.emails).affectedKeys().hasOnly([uid])
+      && after.emails[uid] == email && after.roles[uid] == invite.role
+      && invite.team == id && invite.email == email && invite.owner == before.owner
+      && request.time < invite.sent + duration.value(7,'d')
+      && !existsAfter(/databases/$(database)/documents/teamInvites/$(inviteId));
+  }
+  match /teams/{id} {
+    allow read: if belongs(resource.data);
+    allow create: if signedIn() && validTeam(request.resource.data)
+      && request.resource.data.owner == request.auth.uid && request.resource.data.roles.size() == 1
+      && request.resource.data.emails[request.auth.uid] == request.auth.token.email.lower();
+    allow update: if signedIn() && validTeam(request.resource.data) && (
+      (edits(resource.data) && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['title','description','due']))
+      || (owner(resource.data.owner) && request.resource.data.owner == resource.data.owner
+        && request.resource.data.roles.diff(resource.data.roles).addedKeys().size() == 0
+        && request.resource.data.emails.diff(resource.data.emails).changedKeys().size() == 0)
+      || accepting(id,resource.data,request.resource.data)
+    );
+    match /tasks/{taskId} {
+      allow read: if belongs(team(id));
+      allow create,update: if edits(team(id)) && named(request.resource.data)
+        && request.resource.data.keys().hasOnly(['title','status','due'])
+        && numberOrNull(request.resource.data.due)
+        && request.resource.data.status in ['todo','in_progress','completed'];
+      allow delete: if edits(team(id));
+    }
+    match /files/{fileId} {
+      allow read: if belongs(team(id));
+      allow create: if edits(team(id)) && request.resource.data.id == fileId
+        && request.resource.data.target == id && request.resource.data.kind == 'project'
+        && request.resource.data.size is int && request.resource.data.size > 0
+        && request.resource.data.size <= 5242880 && request.resource.data.created is int
+        && request.resource.data.name is string && request.resource.data.name.size() <= 255
+        && request.resource.data.type is string;
+      allow delete: if edits(team(id));
+    }
+  }
+  match /teamInvites/{key} {
+    function validInvite(d) {
+      return d.keys().hasOnly(['team','email','owner','role','sent','title'])
+        && d.team is string && d.team.matches('^[a-zA-Z0-9-]+$')
+        && d.email is string && d.email.size() <= 254 && d.email == d.email.lower()
+        && d.email.matches('^[^/ @]+@[^/ @]+$') && key == d.team + '_' + d.email
+        && owner(d.owner) && d.owner == team(d.team).owner
+        && !(d.email in team(d.team).emails.values()) && d.sent == request.time
+        && d.title == team(d.team).title && d.role in ['editor','viewer'];
+    }
+    allow read,delete: if owner(resource.data.owner) || verified(resource.data.email);
+    allow create,update: if signedIn() && validInvite(request.resource.data);
+  }
+  function thresholds(t) {
+    return t.medium is int && t.high is int && t.urgent is int
+      && 1 <= t.medium && t.medium < t.high && t.high < t.urgent && t.urgent <= 100;
+  }
   match /users/{uid} {
    allow read: if owner(uid);
    allow create: if owner(uid) && request.resource.data.keys().hasOnly(['uid','createdAt']) && request.resource.data.uid==uid && request.resource.data.createdAt==request.time;
    match /{kind}/{key} {
     function valid(d){
      return d.id==key && d.updatedAtServer==request.time && (
-      (kind=='tasks' && named(d) && d.status in ['todo','in_progress','completed'] && d.manual in ['','urgent','high','medium','low'] && d.minutes is int && d.minutes>0 && d.minutes<=10080 && numberOrNull(d.due) && numberOrNull(d.completed) && numberOrNull(d.actual) && d.importance is int && d.importance>=0 && d.importance<=100 && d.subtasks is list && d.subtasks.size()<=100 && d.description is string && d.category is string && d.project is string && d.created is int)
+      (kind=='tasks' && named(d) && d.status in ['todo','in_progress','completed'] && d.manual in ['','urgent','high','medium','low'] && d.minutes is int && d.minutes>0 && d.minutes<=10080 && numberOrNull(d.due) && numberOrNull(d.completed) && numberOrNull(d.actual) && (!('importanceMode' in d) || d.importanceMode in ['manual','auto']) && d.importance is int && d.importance>=0 && d.importance<=100 && d.subtasks is list && d.subtasks.size()<=100 && d.description is string && d.category is string && d.project is string && d.created is int)
       || (kind=='projects' && named(d) && d.archived is bool && numberOrNull(d.due) && d.start is string)
       || (kind=='events' && named(d) && d.start is int && d.end is int && d.end>d.start)
       || (kind=='notes' && named(d) && d.body is string && d.body.size()<=20000 && d.modified is int)
-      || (kind=='preferences' && key=='main' && d.name is string && d.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.end.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.start<d.end && d.days is list && d.days.size()<=7 && d.cap is int && d.cap>0 && d.cap<=1440 && d.session is int && d.session>=5 && d.session<=240 && d.pause is int && d.pause>=0 && d.pause<=120 && d.alerts is bool)
+      || (kind=='preferences' && key=='main' && d.name is string && d.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.end.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.start<d.end && d.days is list && d.days.size()<=7 && d.cap is int && d.cap>0 && d.cap<=1440 && d.session is int && d.session>=5 && d.session<=240 && d.pause is int && d.pause>=0 && d.pause<=120 && d.alerts is bool && (!('thresholds' in d) || thresholds(d.thresholds)))
       || (kind=='plans' && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.slots is list && d.slots.size()<=1440 && d.revision is string && d.savedAt is int)
       || (kind=='receipts' && d.readAt is int)
       || (kind=='files' && d.name is string && d.kind in ['project','task'] && d.target is string && d.size>0 && d.size<=5242880)

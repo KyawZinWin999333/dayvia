@@ -7,6 +7,7 @@ import {
   useState,
   type ReactNode,
 } from 'react'
+import { useTeams } from '@/hooks/useTeams'
 import { localRepository, type Repository } from './repository'
 import { emptyData, defaults, type Data } from '@/domain/model'
 import { createSampleWorkspace } from './sample'
@@ -16,7 +17,7 @@ const cloud =
   import.meta.env.VITE_DATA_MODE === 'firebase' ||
   Boolean(import.meta.env.VITE_FIREBASE_PROJECT_ID)
 type Identity = { uid: string; email: string; verified: boolean }
-type Session = {
+type Session = ReturnType<typeof useTeams> & {
   repo: Repository
   identity: Identity | null
   mode: 'Device' | 'Firebase' | 'Emulator' | 'Sample'
@@ -56,6 +57,13 @@ export function SessionProvider({ children, login }: { children: ReactNode; logi
             ready(false)
             if (account) {
               try {
+                // Verification may have happened in another tab since the last sign-in.
+                if (!account.emailVerified) await account.reload()
+                if (
+                  account.emailVerified &&
+                  !(await account.getIdTokenResult()).claims.email_verified
+                )
+                  await account.getIdToken(true)
                 await f.ensureProfile(account.uid)
                 if (!active || turn !== generation) return
                 setUser({
@@ -162,9 +170,13 @@ function DataProvider({
     const t = setTimeout(() => report(''), 6000)
     return () => clearTimeout(t)
   }, [toast])
+  const { teams, invites, teamError } = useTeams(identity)
   const value = useMemo<Session>(
     () => ({
       repo,
+      teams,
+      invites,
+      teamError,
       identity,
       data: data || emptyData(),
       now,
@@ -179,7 +191,7 @@ function DataProvider({
             ? 'Emulator'
             : 'Firebase',
     }),
-    [repo, identity, data, now, sampleBlobs, switchSample],
+    [repo, identity, data, now, sampleBlobs, switchSample, teams, invites, teamError],
   )
   if (issue)
     return (

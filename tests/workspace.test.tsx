@@ -163,3 +163,63 @@ it('keeps an unsaved sentence available to retry after a write error', async () 
     vi.restoreAllMocks()
   }
 })
+
+it('moves a project into Completed only after all tasks and milestones are done', async () => {
+  const u = userEvent.setup()
+  await localRepository.put('projects', {
+    id: 'p',
+    title: 'Coursework',
+    description: '',
+    start: '2026-12-14',
+    archived: false,
+    due: null,
+    milestones: [{ id: 'm', title: 'Draft', done: true, due: Date.now() }],
+  })
+  await localRepository.put('tasks', { ...newTask(), title: 'Publish report', project: 'p' })
+  mount('/projects')
+  await u.click(screen.getByRole('button', { name: 'Complete Publish report' }))
+  await u.click(screen.getByRole('button', { name: 'Completed' }))
+  expect(screen.getByText('Coursework')).toBeVisible()
+  await u.click(screen.getByRole('button', { name: 'Reopen Publish report' }))
+  expect(screen.getByText('No completed projects')).toBeVisible()
+})
+it('applies workspace thresholds to existing automatic priorities', async () => {
+  const u = userEvent.setup()
+  await localRepository.put('tasks', { ...newTask(), title: 'Read article', importance: 50 })
+  await localRepository.put('preferences', {
+    ...defaults,
+    thresholds: { medium: 10, high: 20, urgent: 30 },
+  })
+  mount('/tasks')
+  expect(screen.getByText('high', { selector: 'span' })).toBeVisible()
+  await u.selectOptions(screen.getByLabelText('Filter priority'), 'high')
+  expect(screen.getByText('Read article')).toBeVisible()
+})
+
+it('only sends a desktop reminder after permission and deduplicates on re-entry', async () => {
+  const notify = vi.fn()
+  vi.stubGlobal('isSecureContext', true)
+  vi.stubGlobal(
+    'Notification',
+    Object.assign(notify, { permission: 'granted', requestPermission: async () => 'granted' }),
+  )
+  try {
+    const u = userEvent.setup()
+    await localRepository.put('tasks', {
+      ...newTask(),
+      title: 'Bring lecture notes',
+      due: Date.now() + 600000,
+    })
+    const view = mount('/settings')
+    expect(notify).not.toHaveBeenCalled()
+    await u.click(screen.getByRole('button', { name: 'Enable desktop reminders' }))
+    await waitFor(() => expect(notify).toHaveBeenCalledTimes(1))
+    view.unmount()
+    mount('/settings')
+    expect(notify).toHaveBeenCalledTimes(1)
+    await u.click(screen.getByRole('button', { name: 'Disable desktop reminders' }))
+    expect(screen.getByRole('button', { name: 'Enable desktop reminders' })).toBeVisible()
+  } finally {
+    vi.unstubAllGlobals()
+  }
+})

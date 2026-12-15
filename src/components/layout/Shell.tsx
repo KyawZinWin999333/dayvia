@@ -43,7 +43,7 @@ export function Shell({
   children: ReactNode
 }) {
   const { pathname } = useLocation(),
-    { data, prefs, identity, mode, now, sampleBlobs, switchSample } = useSession(),
+    { data, prefs, identity, mode, now, invites, sampleBlobs, switchSample } = useSession(),
     [more, setMore] = useState(false)
   const [avatar, setAvatar] = useState('')
   useEffect(() => {
@@ -67,7 +67,10 @@ export function Shell({
   const title = pages.find((p) => p.path === pathname)?.name || 'Overview',
     isDark = workspace.theme === 'dark'
   const read = new Set(data.receipts.map((r) => r.id)),
-    unread = prefs.alerts ? alerts(data, now).filter((a) => !read.has(a.id)).length : 0
+    unread = prefs.alerts
+      ? alerts(data, now).filter((a) => !read.has(a.id)).length +
+        invites.filter((i) => !read.has(i.id + '-' + i.sent?.seconds)).length
+      : 0
   useEffect(() => {
     document.title = 'Dayvia · ' + title
   }, [title])

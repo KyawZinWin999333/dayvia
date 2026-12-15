@@ -1,6 +1,7 @@
+import { DesktopSettings } from '@/features/DesktopReminders'
 import { useState } from 'react'
 import { blobOperation } from '@/features/Files'
-import { id } from '@/domain/model'
+import { id, defaultThresholds } from '@/domain/model'
 import { Moon, Sun } from 'lucide-react'
 import { useSession } from '@/services/session'
 import { Button } from '@/components/ui/button'
@@ -20,6 +21,7 @@ export function Settings({ workspace }: { workspace: Workspace }) {
     session: String(prefs.session),
     pause: String(prefs.pause),
   })
+  const [limits, setLimits] = useState(prefs.thresholds ?? defaultThresholds)
   const [photo, choosePhoto] = useState<File | null>(null)
   const days = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat']
   return (
@@ -47,7 +49,11 @@ export function Settings({ workspace }: { workspace: Workspace }) {
                   )
                     throw Error(label + ' must be a whole number from ' + min + ' to ' + max + '.')
                 }
-                let next = { ...p, ...values }
+                if (!(limits.medium < limits.high && limits.high < limits.urgent))
+                  throw Error(
+                    'Choose increasing minimum scores for medium, high and urgent priority.',
+                  )
+                let next = { ...p, ...values, thresholds: limits }
                 if (photo) {
                   if (
                     !['image/jpeg', 'image/png', 'image/webp'].includes(photo.type) ||
@@ -154,6 +160,34 @@ export function Settings({ workspace }: { workspace: Workspace }) {
                 </label>
               ))}
             </div>
+            <details className="task-details">
+              <summary>Automatic priority scores</summary>
+              <p className="sub">
+                Set the minimum score for each level. Scores below medium have low priority.
+              </p>
+              <div className="form-grid">
+                {(['medium', 'high', 'urgent'] as const).map((k) => (
+                  <label key={k}>
+                    {k.charAt(0).toUpperCase() + k.slice(1)} minimum
+                    <input
+                      type="number"
+                      min="1"
+                      max="100"
+                      required
+                      value={limits[k] || ''}
+                      onChange={(e) => setLimits({ ...limits, [k]: Number(e.target.value) })}
+                    />
+                  </label>
+                ))}
+              </div>
+              <button
+                type="button"
+                className="text-action"
+                onClick={() => setLimits(defaultThresholds)}
+              >
+                Restore default scores
+              </button>
+            </details>
             <label className="check">
               <input
                 type="checkbox"
@@ -183,6 +217,7 @@ export function Settings({ workspace }: { workspace: Workspace }) {
               ))}
             </div>
           </section>
+          <DesktopSettings />
           <section className="panel">
             <h2>Account & storage</h2>
             <p className="sub">
@@ -192,6 +227,15 @@ export function Settings({ workspace }: { workspace: Workspace }) {
                   ? 'Practice workspace. Changes last until you leave or reload.'
                   : mode + ' workspace · ' + identity?.email}
             </p>
+            {identity && !identity.verified && (
+              <p className="sub">
+                After verifying your email,{' '}
+                <button className="text-action" onClick={() => window.location.reload()}>
+                  refresh your account
+                </button>{' '}
+                to see invitations.
+              </p>
+            )}
             {identity && (
               <div className="actions pad">
                 {!identity.verified && (

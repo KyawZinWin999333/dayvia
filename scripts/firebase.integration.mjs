@@ -156,3 +156,131 @@ test('owner file upload, read, download and delete; reject other users, guests, 
   )
   await assertSucceeds(deleteObject(file))
 })
+
+test('team invites, verified identity, task roles, revocation and shared file access', async () => {
+  const {
+    writeBatch,
+    updateDoc,
+    query,
+    collection,
+    where,
+    FieldPath,
+    getDocs,
+    deleteField,
+    Timestamp,
+  } = await import('firebase/firestore')
+  const account = (uid, verified = true) =>
+    env.authenticatedContext(uid, { email: uid + '@example.test', email_verified: verified })
+  const alice = account('alice'),
+    bob = account('bob'),
+    eve = account('eve')
+  const a = alice.firestore(),
+    b = bob.firestore(),
+    e = eve.firestore()
+  const project = 'teams/research'
+  const team = {
+    title: 'Research',
+    description: '',
+    due: null,
+    owner: 'alice',
+    roles: { alice: 'editor' },
+    emails: { alice: 'alice@example.test' },
+  }
+  await assertSucceeds(setDoc(doc(a, project), team))
+  await assertFails(getDoc(doc(b, project)))
+  const teams = (db) =>
+    getDocs(
+      query(
+        collection(db, 'teams'),
+        where(new FieldPath('roles', 'bob'), 'in', ['viewer', 'editor']),
+      ),
+    )
+  const key = 'teamInvites/research_bob@example.test'
+  const invite = {
+    team: 'research',
+    owner: 'alice',
+    role: 'viewer',
+    email: 'bob@example.test',
+    sent: serverTimestamp(),
+    title: team.title,
+  }
+  await assertFails(setDoc(doc(e, key), invite))
+  await assertFails(setDoc(doc(a, key), { ...invite, role: 'owner' }))
+  await assertSucceeds(setDoc(doc(a, key), invite))
+  await assertFails(getDoc(doc(e, key)))
+  const join = (db, role = 'viewer') => {
+    const batch = writeBatch(db)
+    batch.update(doc(db, project), { 'roles.bob': role, 'emails.bob': invite.email })
+    batch.delete(doc(db, key))
+    return batch.commit()
+  }
+  await assertFails(join(account('bob', false).firestore()))
+  await assertFails(join(e))
+  await assertFails(join(b, 'editor'))
+  await assertFails(
+    updateDoc(doc(b, project), { 'roles.bob': 'viewer', 'emails.bob': invite.email }),
+  )
+  await assertSucceeds(join(b))
+  assert.equal((await assertSucceeds(teams(b))).size, 1)
+  await assertFails(setDoc(doc(a, key), invite))
+  await assertFails(updateDoc(doc(b, project), { owner: 'bob' }))
+  const taskPath = project + '/tasks/report'
+  const work = { title: 'Report', status: 'todo', due: null }
+  await assertFails(setDoc(doc(b, taskPath), work))
+  await assertSucceeds(setDoc(doc(a, taskPath), work))
+  await assertSucceeds(getDoc(doc(b, taskPath)))
+  await assertFails(getDoc(doc(e, taskPath)))
+  const path = project + '/files/notes'
+  const text = new TextEncoder().encode('Notes')
+  const file = (user) => ref(user.storage('gs://demo-dayvia.appspot.com'), path)
+  await assertSucceeds(uploadBytes(file(alice), text, { contentType: 'text/plain' }))
+  await assertSucceeds(getBytes(file(bob)))
+  await assertFails(getBytes(file(eve)))
+  await assertFails(deleteObject(file(bob)))
+  await assertSucceeds(updateDoc(doc(a, project), { 'roles.bob': 'editor' }))
+  await assertSucceeds(updateDoc(doc(b, taskPath), { status: 'completed' }))
+  await assertSucceeds(updateDoc(doc(b, project), { description: 'Ready' }))
+  await assertFails(updateDoc(doc(b, project), { owner: 'bob' }))
+  await assertFails(
+    updateDoc(doc(b, project), { 'roles.eve': 'editor', 'emails.eve': 'eve@example.test' }),
+  )
+  await assertSucceeds(
+    updateDoc(doc(a, project), { 'roles.bob': deleteField(), 'emails.bob': deleteField() }),
+  )
+  await assertFails(getDoc(doc(b, taskPath)))
+  await assertFails(getBytes(file(bob)))
+  await assertFails(join(b))
+  await env.withSecurityRulesDisabled(async (ctx) =>
+    setDoc(doc(ctx.firestore(), key), {
+      ...invite,
+      sent: Timestamp.fromMillis(Date.now() - 8 * 86400000),
+    }),
+  )
+  await assertFails(join(b))
+  await assertSucceeds(deleteObject(file(alice)))
+})
+
+test('Firebase accepts a simulated Google identity in the local emulator', async () => {
+  const { GoogleAuthProvider, signInWithCredential } = await import('firebase/auth')
+  const app = initializeApp(
+    { projectId, apiKey: 'demo-key', appId: '1:123:web:test' },
+    'provider-integration',
+  )
+  const auth = getAuth(app)
+  connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
+  try {
+    const credential = GoogleAuthProvider.credential(
+      JSON.stringify({
+        sub: 'dayvia-demo-student',
+        email: 'demo-student@example.test',
+        email_verified: true,
+      }),
+    )
+    const result = await signInWithCredential(auth, credential)
+    assert.equal(result.user.providerData[0].providerId, 'google.com')
+    assert.equal(result.user.email, 'demo-student@example.test')
+    await signOut(auth)
+  } finally {
+    await deleteApp(app)
+  }
+})

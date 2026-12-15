@@ -1,3 +1,4 @@
+import { DesktopReminders } from '@/features/DesktopReminders'
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
 import { Shell } from '@/components/layout/Shell'
@@ -32,6 +33,7 @@ function Workspace() {
   }
   return (
     <Shell workspace={workspace} add={() => setQuick(true)}>
+      <DesktopReminders />
       <Routes>
         <Route index element={<Overview open={open} />} />
         <Route path="/tasks" element={<Tasks open={open} />} />

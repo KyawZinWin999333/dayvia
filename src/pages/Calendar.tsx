@@ -13,7 +13,7 @@ import { MonthCalendar } from '@/components/MonthCalendar'
 import { Empty, Heading, Modal, useSubmit } from '@/components/common'
 import { Button } from '@/components/ui/button'
 import { useSession } from '@/services/session'
-import { id, type FixedEvent } from '@/domain/model'
+import { id, projectFinished, type FixedEvent } from '@/domain/model'
 import { dayKey, localInput, overlap } from '@/domain/intelligence'
 import type { OpenTask } from '@/features/Tasks'
 export function Calendar({ open }: { open: OpenTask }) {
@@ -55,7 +55,7 @@ export function Calendar({ open }: { open: OpenTask }) {
       })
     }
   for (const p of data.projects)
-    if (p.due && !p.archived)
+    if (p.due && !p.archived && !projectFinished(p, data.tasks))
       items.push({
         id: p.id,
         title: p.title,

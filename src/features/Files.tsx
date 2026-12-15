@@ -43,6 +43,7 @@ export async function blobOperation(
   key: string,
   file?: File,
   sampleBlobs?: Map<string, Blob>,
+  teamId?: string,
 ) {
   if (sampleBlobs) {
     if (action === 'get') return sampleBlobs.get(key)
@@ -57,7 +58,7 @@ export async function blobOperation(
   ])
   if (!bucket)
     throw Error('Configure a Firebase Storage bucket to use attachments in this workspace.')
-  const ref = s.ref(bucket, 'users/' + uid + '/files/' + key)
+  const ref = s.ref(bucket, (teamId ? 'teams/' + teamId : 'users/' + uid) + '/files/' + key)
   if (action === 'put') {
     await s.uploadBytes(ref, file!, { contentType: file!.type })
     return
@@ -72,7 +73,17 @@ export async function blobOperation(
   }
   return s.getBlob(ref, 5242880)
 }
-export function Files({ target, kind }: { target: string; kind: 'project' | 'task' }) {
+export function Files({
+  target,
+  kind,
+  shared,
+  readOnly = false,
+}: {
+  target: string
+  kind: 'project' | 'task'
+  shared?: Attachment[]
+  readOnly?: boolean
+}) {
   const { data, identity, repo, sampleBlobs } = useSession(),
     input = useRef<HTMLInputElement>(null),
     { run, busy, errorNode } = useSubmit()
@@ -83,8 +94,10 @@ export function Files({ target, kind }: { target: string; kind: 'project' | 'tas
     },
     [preview],
   )
-  const rows = data.files.filter((f) => f.kind === kind && f.target === target)
+  const teamId = shared ? target : undefined
+  const rows = shared ?? data.files.filter((f) => f.kind === kind && f.target === target)
   async function upload(file: File) {
+    if (readOnly) return
     if (!types.includes(file.type) || !file.size || file.size > 5242880)
       throw Error('Choose a PDF, JPG, PNG, WebP, TXT, DOCX or PPTX file up to 5 MB.')
     const meta: Attachment = {
@@ -96,16 +109,17 @@ export function Files({ target, kind }: { target: string; kind: 'project' | 'tas
       size: file.size,
       created: Date.now(),
     }
-    await blobOperation(identity?.uid, 'put', meta.id, file, sampleBlobs)
+    await blobOperation(identity?.uid, 'put', meta.id, file, sampleBlobs, teamId)
     try {
-      await repo.put('files', meta)
+      if (teamId) await (await import('@/services/teams')).attach(teamId, meta)
+      else await repo.put('files', meta)
     } catch (e) {
-      await blobOperation(identity?.uid, 'delete', meta.id, undefined, sampleBlobs)
+      await blobOperation(identity?.uid, 'delete', meta.id, undefined, sampleBlobs, teamId)
       throw e
     }
   }
   async function open(f: Attachment, download: boolean) {
-    const blob = await blobOperation(identity?.uid, 'get', f.id, undefined, sampleBlobs)
+    const blob = await blobOperation(identity?.uid, 'get', f.id, undefined, sampleBlobs, teamId)
     if (!blob) throw Error('File contents are unavailable.')
     const url = URL.createObjectURL(blob)
     if (download) {
@@ -120,14 +134,16 @@ export function Files({ target, kind }: { target: string; kind: 'project' | 'tas
     <div className="attachments">
       <div className="panel-head">
         <strong>Attachments</strong>
-        <button
-          type="button"
-          className="text-action"
-          disabled={busy}
-          onClick={() => input.current?.click()}
-        >
-          <Paperclip size={14} /> Attach file
-        </button>
+        {!readOnly && (
+          <button
+            type="button"
+            className="text-action"
+            disabled={busy}
+            onClick={() => input.current?.click()}
+          >
+            <Paperclip size={14} /> Attach file
+          </button>
+        )}
       </div>
       <input
         hidden
@@ -160,19 +176,22 @@ export function Files({ target, kind }: { target: string; kind: 'project' | 'tas
           >
             <Download size={16} />
           </button>
-          <button
-            type="button"
-            disabled={busy}
-            aria-label={'Delete ' + f.name}
-            onClick={() =>
-              void run(async () => {
-                await blobOperation(identity?.uid, 'delete', f.id, undefined, sampleBlobs)
-                await repo.remove('files', f.id)
-              })
-            }
-          >
-            <Trash2 size={16} />
-          </button>
+          {!readOnly && (
+            <button
+              type="button"
+              disabled={busy}
+              aria-label={'Delete ' + f.name}
+              onClick={() =>
+                void run(async () => {
+                  await blobOperation(identity?.uid, 'delete', f.id, undefined, sampleBlobs, teamId)
+                  if (teamId) await (await import('@/services/teams')).detach(teamId, f.id)
+                  else await repo.remove('files', f.id)
+                })
+              }
+            >
+              <Trash2 size={16} />
+            </button>
+          )}
         </div>
       ))}
       {errorNode}

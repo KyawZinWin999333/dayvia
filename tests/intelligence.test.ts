@@ -162,3 +162,20 @@ describe('planner invariants', () => {
     ).toEqual({ today: 2, completed: 1, pending: 1, overdue: 1 })
   })
 })
+
+it('excludes mandatory breaks from focus capacity and checks both sides of a locked session', () => {
+  const result = generate({
+    day,
+    tasks: [task({ minutes: 120 })],
+    events: [],
+    now,
+    prefs: { ...prefs, session: 50, pause: 10, start: '09:00', end: '11:00', cap: 120 },
+  })
+  expect(result.available).toBe(100)
+  expect(result.load.excess).toBe(20)
+  const locked = { task: 'locked', title: 'Recorded', start: time('10:00'), end: time('10:30') }
+  const before = { task: 'ml', title: 'ML', start: time('09:20'), end: time('09:59') }
+  expect(
+    validateSlots([before, locked], [task()], [], day, { ...prefs, pause: 10 }, now, [locked]),
+  ).toMatch(/break/)
+})

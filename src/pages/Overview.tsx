@@ -28,18 +28,20 @@ import { Button } from '@/components/ui/button'
 import { Empty, Heading } from '@/components/common'
 import { useSession } from '@/services/session'
 import { dailyCounts, dayKey, duration, generate, ranked, score } from '@/domain/intelligence'
-import { levels, type Task } from '@/domain/model'
+import { projectFinished, levels, type Task } from '@/domain/model'
 import { QuickCapture } from '@/features/QuickCapture'
 import { TaskRow, type OpenTask } from '@/features/Tasks'
 export function Overview({ open }: { open: OpenTask }) {
   const { data, now, prefs, mode, switchSample } = useSession()
   const counts = dailyCounts(data.tasks, now),
-    order = ranked(data.tasks, now),
+    order = ranked(data.tasks, now, prefs.thresholds),
     queue = order.slice(0, 3)
   const upcoming = order
     .filter((t) => t.due !== null && t.due >= now && t.due < +addDays(now, 7))
     .sort((a, b) => a.due! - b.due!)
-  const projects = data.projects.filter((p) => !p.archived)
+  const personal = data.projects.filter((p) => !p.archived)
+  const projects = personal.filter((p) => !projectFinished(p, data.tasks))
+  const finished = personal.length - projects.length
   const saved = data.plans.find((p) => p.id === dayKey(now))
   const plan = generate({
     day: dayKey(now),
@@ -118,7 +120,11 @@ export function Overview({ open }: { open: OpenTask }) {
                 Capture a task above to see what to work on first.
               </Empty>
             )}
-            {queue[0] && <p className="queue-reason">First up · {score(queue[0], now).reason}</p>}
+            {queue[0] && (
+              <p className="queue-reason">
+                First up · {score(queue[0], now, prefs.thresholds).reason}
+              </p>
+            )}
           </section>
           <Analytics tasks={data.tasks} now={now} />
         </div>
@@ -164,7 +170,7 @@ export function Overview({ open }: { open: OpenTask }) {
                 <h2>Active projects</h2>
               </div>
               <Link className="text-action" to="/projects">
-                {projects.length} active
+                {projects.length} active · {finished} complete
               </Link>
             </div>
             {projects.slice(0, 4).map((p) => {
@@ -182,7 +188,7 @@ export function Overview({ open }: { open: OpenTask }) {
                 </div>
               )
             })}
-            {!projects.length && (
+            {!personal.length && (
               <Link className="text-action pad" to="/projects">
                 Create a project
               </Link>
@@ -196,6 +202,7 @@ export function Overview({ open }: { open: OpenTask }) {
 function Analytics({ tasks, now }: { tasks: Task[]; now: number }) {
   const [view, setView] = useState('Activity'),
     [period, setPeriod] = useState(7)
+  const { prefs } = useSession()
   const days = Array.from({ length: period }, (_, i) => subDays(startOfDay(now), period - i - 1))
   const series = days.map((d) => ({
     day: format(d, period > 7 ? 'd MMM' : 'EEE'),
@@ -214,7 +221,9 @@ function Analytics({ tasks, now }: { tasks: Task[]; now: number }) {
   const measured = completed.filter((t) => t.actual !== null)
   const bars = levels.map((level) => ({
     name: level,
-    count: tasks.filter((t) => t.status !== 'completed' && score(t, now).level === level).length,
+    count: tasks.filter(
+      (t) => t.status !== 'completed' && score(t, now, prefs.thresholds).level === level,
+    ).length,
   }))
   return (
     <section className="panel analytics">
@@ -233,6 +242,16 @@ function Analytics({ tasks, now }: { tasks: Task[]; now: number }) {
           <option value={30}>Last 30 days</option>
         </select>
       </div>
+      <p className="sub">
+        {completed.length
+          ? completed.length +
+            ' ' +
+            (completed.length === 1 ? 'task' : 'tasks') +
+            ' finished ' +
+            (period === 1 ? 'today' : 'in the last ' + period + ' days') +
+            '. Keep it up!'
+          : 'Complete a task to start tracking your progress.'}
+      </p>
       <div className="segment compact">
         {['Activity', 'Completions', 'Priorities'].map((x) => (
           <button key={x} aria-pressed={view === x} onClick={() => setView(x)}>

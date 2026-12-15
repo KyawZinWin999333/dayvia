@@ -27,11 +27,22 @@ export type Project = {
   start: string
   archived: boolean
 }
+export function projectFinished(project: Project, tasks: Task[]) {
+  const assigned = tasks.filter((task) => task.project === project.id)
+  const milestones = project.milestones ?? []
+  return (
+    assigned.length + milestones.length > 0 &&
+    assigned.every((task) => task.status === 'completed') &&
+    milestones.every((m) => m.done)
+  )
+}
 export type Note = { id: string; title: string; body: string; modified: number }
 export type FixedEvent = { id: string; title: string; start: number; end: number }
 export type Slot = { task: string; title: string; start: number; end: number }
 export type Plan = { id: string; slots: Slot[]; revision: string; savedAt: number }
+export const defaultThresholds = { urgent: 85, high: 70, medium: 45 }
 export type Preferences = {
+  thresholds?: typeof defaultThresholds
   avatar?: string
   id: string
   name: string

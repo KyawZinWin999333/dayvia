@@ -1,6 +1,7 @@
 import { addDays, addWeeks, format, isBefore, isSameDay, setDay, startOfDay } from 'date-fns'
 import {
   levels,
+  defaultThresholds,
   type Task,
   type Level,
   type Slot,
@@ -14,11 +15,7 @@ export function duration(value: number) {
     ? Math.floor(value / 60) + 'h' + (value % 60 ? ' ' + (value % 60) + 'm' : '')
     : value + 'm'
 }
-export function score(
-  task: Task,
-  now = Date.now(),
-  thresholds = { urgent: 85, high: 70, medium: 45 },
-) {
+export function score(task: Task, now = Date.now(), thresholds = defaultThresholds) {
   const days = task.due === null ? Infinity : (task.due - now) / dayMs
   const urgency =
     task.due === null
@@ -63,12 +60,12 @@ export function score(
       '/100.',
   }
 }
-export function ranked(tasks: Task[], now = Date.now()) {
+export function ranked(tasks: Task[], now = Date.now(), thresholds = defaultThresholds) {
   return tasks
     .filter((t) => t.status !== 'completed')
     .sort((a, b) => {
-      const x = score(a, now),
-        y = score(b, now)
+      const x = score(a, now, thresholds),
+        y = score(b, now, thresholds)
       return (
         levels.indexOf(x.level) - levels.indexOf(y.level) ||
         y.value - x.value ||
@@ -195,18 +192,25 @@ export function generate({
           })),
         ])
       : []
-  const available = Math.max(
-    0,
-    Math.min(
-      prefs.cap - doneMinutes,
-      free.reduce((n, s) => n + (s.end - s.start) / minute, 0),
-    ),
-  )
+  // Count only workable minutes. A required break may continue past a short event.
+  let resume = start
+  let focusMinutes = 0
+  for (const span of free) {
+    let cursor = Math.max(span.start, resume)
+    while (cursor < span.end && prefs.session > 0 && prefs.pause >= 0) {
+      const length = Math.floor(Math.min(prefs.session, (span.end - cursor) / minute))
+      if (length < 1) break
+      focusMinutes += length
+      resume = cursor + (length + prefs.pause) * minute
+      cursor = resume
+    }
+  }
+  const available = Math.max(0, Math.min(prefs.cap - doneMinutes, focusMinutes))
   let capacity = available
   const slots: Slot[] = [...preserved]
   const remaining: { task: string; title: string; minutes: number; reason: string }[] = []
   let demand = 0
-  for (const t of ranked(tasks, now)) {
+  for (const t of ranked(tasks, now, prefs.thresholds)) {
     const booked = otherSlots
       .filter((s) => s.task === t.id && s.start >= now && (t.due === null || s.end <= t.due))
       .reduce((n, s) => n + (s.end - s.start) / minute, 0)
@@ -282,7 +286,9 @@ export function validateSlots(
       slots.some(
         (other) =>
           other !== s &&
-          (overlap(s, other) || (s.start >= other.end && s.start - other.end < p.pause * minute)),
+          (overlap(s, other) ||
+            (s.start >= other.end && s.start - other.end < p.pause * minute) ||
+            (other.start >= s.end && other.start - s.end < p.pause * minute)),
       )
     )
       return 'Move the sessions apart to preserve breaks.'

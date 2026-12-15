@@ -18,7 +18,7 @@ import { useSession } from '@/services/session'
 import { Files } from './Files'
 export type OpenTask = (task?: Task) => void
 export function TaskEditor({ initial, close }: { initial: Task; close: () => void }) {
-  const { repo, data, report, now } = useSession(),
+  const { repo, data, report, now, prefs } = useSession(),
     existing = data.tasks.some((t) => t.id === initial.id)
   const [task, update] = useState({ ...initial }),
     [sub, setSub] = useState(''),
@@ -30,7 +30,7 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
   const evaluated = withImportance(task)
   const suggested = suggestImportance(task)
   const automatic = task.importanceMode === 'auto'
-  const priority = score(evaluated, now)
+  const priority = score(evaluated, now, prefs.thresholds)
   async function save() {
     if (
       !task.title.trim() ||
@@ -313,8 +313,8 @@ export function TaskEditor({ initial, close }: { initial: Task; close: () => voi
   )
 }
 export function TaskRow({ task, open }: { task: Task; open: OpenTask }) {
-  const { now, repo, report } = useSession(),
-    p = score(task, now),
+  const { now, repo, report, prefs } = useSession(),
+    p = score(task, now, prefs.thresholds),
     done = task.status === 'completed'
   return (
     <div className={'task-row ' + (done ? 'done' : '')}>
@@ -348,14 +348,14 @@ export function TaskRow({ task, open }: { task: Task; open: OpenTask }) {
   )
 }
 export function Tasks({ open }: { open: OpenTask }) {
-  const { data, now } = useSession()
+  const { data, now, prefs } = useSession()
   const [limit, show] = useState(25)
   const [query, q] = useState(''),
     [status, s] = useState('active'),
     [level, l] = useState('all'),
     [sort, so] = useState('priority')
   const ordered = [
-    ...ranked(data.tasks, now),
+    ...ranked(data.tasks, now, prefs.thresholds),
     ...data.tasks
       .filter((t) => t.status === 'completed')
       .sort((a, b) => (b.completed || 0) - (a.completed || 0)),
@@ -364,7 +364,7 @@ export function Tasks({ open }: { open: OpenTask }) {
     (t) =>
       (status === 'all' ||
         (status === 'active' ? t.status !== 'completed' : t.status === status)) &&
-      (level === 'all' || score(t, now).level === level) &&
+      (level === 'all' || score(t, now, prefs.thresholds).level === level) &&
       (t.title + ' ' + t.category + ' ' + t.description)
         .toLowerCase()
         .includes(query.toLowerCase()),

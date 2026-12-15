@@ -47,6 +47,16 @@ export function Planner() {
   function propose(recovery: boolean) {
     setDraft({ slots: suggestion.slots, base, revision: saved?.revision || '', recovery })
   }
+  function recoveryReason(old: Slot) {
+    const task = activeTasks.get(old.task)
+    if (!task) return 'The original task was removed.'
+    if (old.start < now) return 'The original start time has passed.'
+    if (task.due !== null && task.due < old.end)
+      return 'The original session would finish after the deadline.'
+    if (data.events.some((e) => e.start < old.end && e.end > old.start))
+      return 'A fixed event takes this time.'
+    return 'Recalculated from priority, working hours and remaining work.'
+  }
   function changeTime(index: number, v: string) {
     if (!draft || !v) return
     setDraft({
@@ -147,7 +157,11 @@ export function Planner() {
                     <strong>{t?.title || s.title}</strong>
                     <small>
                       {duration((s.end - s.start) / minute)} ·{' '}
-                      {isLocked(s) ? 'Completed' : t ? score(t, now).level : 'Removed task'}
+                      {isLocked(s)
+                        ? 'Completed'
+                        : t
+                          ? score(t, now, prefs.thresholds).level
+                          : 'Removed task'}
                       {t?.due ? ' · Due ' + format(t.due, 'd MMM HH:mm') : ''}
                     </small>
                     {draft && (
@@ -215,8 +229,12 @@ export function Planner() {
                       )
                       .map((old, i) => (
                         <p key={i}>
-                          Replaced {clockText(old.start)} · {old.title} — recalculated for remaining
-                          availability.
+                          {old.title} · {clockText(old.start)} →{' '}
+                          {slots
+                            .filter((s) => s.task === old.task)
+                            .map((s) => clockText(s.start))
+                            .join(', ') || 'Unscheduled'}
+                          . {recoveryReason(old)}
                         </p>
                       ))}
                   </div>

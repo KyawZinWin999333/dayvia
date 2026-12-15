@@ -10,7 +10,7 @@ import { useSession } from '@/services/session'
 import type { OpenTask } from './Tasks'
 
 export function QuickCapture({ open }: { open: OpenTask }) {
-  const { repo, data, now } = useSession()
+  const { repo, data, now, prefs } = useSession()
   const [text, setText] = useState('')
   const [added, setAdded] = useState<string | null>(null)
   const { run, busy, errorNode } = useSubmit()
@@ -57,7 +57,7 @@ export function QuickCapture({ open }: { open: OpenTask }) {
             <small>
               {recent.due === null ? 'No deadline' : format(recent.due, 'EEE, d MMM · h:mm a')} ·{' '}
               {duration(recent.minutes)} · {importanceBand(recent.importance)} importance ·{' '}
-              {score(recent, now).level} priority
+              {score(recent, now, prefs.thresholds).level} priority
             </small>
           </span>
           <button type="button" className="text-action" onClick={() => open(recent)}>
@@ -69,7 +69,7 @@ export function QuickCapture({ open }: { open: OpenTask }) {
               {recent.importanceMode === 'auto'
                 ? suggestImportance(recent).reason
                 : 'Using your saved importance rating.'}{' '}
-              {score(recent, now).reason}
+              {score(recent, now, prefs.thresholds).reason}
             </small>
           </details>
         </div>
