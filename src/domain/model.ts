@@ -5,6 +5,7 @@ export type Task = {
   title: string
   description: string
   category: string
+  importanceMode?: 'auto' | 'manual'
   importance: number
   manual: Level | ''
   due: number | null
@@ -116,7 +117,8 @@ export const newTask = (): Task => ({
   title: '',
   description: '',
   category: 'Other',
-  importance: 60,
+  importanceMode: 'auto',
+  importance: 50,
   manual: '',
   due: null,
   minutes: 45,

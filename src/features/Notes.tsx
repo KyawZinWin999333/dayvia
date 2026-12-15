@@ -76,7 +76,7 @@ export function Notes({ workspace, open }: { workspace: Workspace; open: OpenTas
                     className="text-action"
                     onClick={() => open({ ...newTask(), ...quickParse(text, parseISO(key)) })}
                   >
-                    Review as task
+                    Turn into task
                   </button>
                   <button className="text-action" onClick={() => editLegacy(key)}>
                     Edit focus

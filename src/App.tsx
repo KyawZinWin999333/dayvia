@@ -11,7 +11,9 @@ import { Notes } from '@/features/Notes'
 import { Planner } from '@/features/Planner'
 import { Notifications } from '@/features/Notifications'
 import { Auth } from '@/features/Auth'
-import { SessionProvider } from '@/services/session'
+import { QuickCapture } from '@/features/QuickCapture'
+import { Modal } from '@/components/common'
+import { SessionProvider, useSession } from '@/services/session'
 import { newTask, type Task } from '@/domain/model'
 export function App() {
   return (
@@ -21,11 +23,15 @@ export function App() {
   )
 }
 function Workspace() {
-  const workspace = useWorkspace(),
+  const [quick, setQuick] = useState(false)
+  const workspace = useWorkspace(useSession().mode === 'Sample'),
     [task, edit] = useState<Task | null>(null)
-  const open = (next?: Task) => edit(next || newTask())
+  const open = (next?: Task) => {
+    setQuick(false)
+    edit(next || newTask())
+  }
   return (
-    <Shell workspace={workspace} add={() => open()}>
+    <Shell workspace={workspace} add={() => setQuick(true)}>
       <Routes>
         <Route index element={<Overview open={open} />} />
         <Route path="/tasks" element={<Tasks open={open} />} />
@@ -37,6 +43,16 @@ function Workspace() {
         <Route path="/settings" element={<Settings workspace={workspace} />} />
         <Route path="*" element={<Navigate to="/" replace />} />
       </Routes>
+      {quick && (
+        <Modal title="Add a task" close={() => setQuick(false)}>
+          <div className="quick-dialog">
+            <QuickCapture open={open} />
+            <button className="text-action" onClick={() => open()}>
+              Enter details manually
+            </button>
+          </div>
+        </Modal>
+      )}
       {task && <TaskEditor key={task.id} initial={task} close={() => edit(null)} />}
     </Shell>
   )

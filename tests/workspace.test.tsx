@@ -12,19 +12,24 @@ const mount = (path = '/') =>
       <App />
     </MemoryRouter>,
   )
-it('captures, reviews and persists a real task; supports edit, complete, reopen and delete', async () => {
+it('adds one task from a sentence, confirms its analysis and persists it; supports edit, complete, reopen and delete', async () => {
   const u = userEvent.setup()
   const app = mount()
   await u.type(
     screen.getByRole('textbox', { name: 'Describe a task' }),
     'Finish ML assignment by Friday at 1 pm, 90 minutes',
   )
-  await u.click(screen.getByRole('button', { name: 'Review task' }))
+  await u.click(screen.getByRole('button', { name: 'Add task' }))
+  expect(screen.queryByRole('dialog')).toBeNull()
+  const receipt = await screen.findByText('Added Finish ML assignment')
+  expect(receipt).toBeVisible()
+  await u.click(screen.getByRole('button', { name: 'Edit task' }))
   const form = screen.getByRole('dialog')
   expect(within(form).getByLabelText('Task title')).toHaveValue('Finish ML assignment')
   expect((within(form).getByLabelText('Deadline') as HTMLInputElement).value).toMatch(/T13:00$/)
   expect(within(form).getByLabelText('Estimate (minutes)')).toHaveValue(90)
-  await u.click(within(form).getByRole('button', { name: 'Create task' }))
+  expect(within(form).getByText('High importance · 80/100')).toBeVisible()
+  expect(Object.keys(localStorage).filter((k) => k.startsWith(prefix + 'tasks.'))).toHaveLength(1)
   app.unmount()
   mount('/tasks')
   await u.click(screen.getByRole('button', { name: /^Finish ML assignment/ }))
@@ -44,7 +49,7 @@ it('preserves old focus entries and resolves relative dates from their original 
   const u = userEvent.setup()
   localStorage.setItem('dayvia.focus.v1.2026-12-14', 'Finish ML assignment by Friday at 1 pm')
   mount('/notes')
-  await u.click(screen.getByRole('button', { name: 'Review as task' }))
+  await u.click(screen.getByRole('button', { name: 'Turn into task' }))
   expect(screen.getByLabelText('Deadline')).toHaveValue('2026-12-18T13:00')
   expect(localStorage.getItem('dayvia.focus.v1.2026-12-14')).toMatch(/ML assignment/)
 })
@@ -79,5 +84,82 @@ it('retains local appearance and shows storage errors', async () => {
     )
   } finally {
     spy.mockRestore()
+  }
+})
+
+it('accepts empty minute drafts and saves normalized, bounded numbers', async () => {
+  const u = userEvent.setup()
+  const app = mount('/settings')
+  const daily = screen.getByLabelText('Daily maximum (minutes)')
+  const session = screen.getByLabelText('Focus session (minutes)')
+  const pause = screen.getByLabelText('Break (minutes)')
+  await u.clear(daily)
+  expect(daily).toHaveValue('')
+  await u.click(screen.getByRole('button', { name: 'Save preferences' }))
+  expect(localStorage.getItem(prefix + 'preferences.main')).toBeNull()
+  await u.type(daily, '0200')
+  await u.clear(pause)
+  await u.type(pause, '010')
+  expect(daily).toHaveValue('200')
+  expect(pause).toHaveValue('10')
+  await u.clear(session)
+  await u.type(session, '4')
+  await u.click(screen.getByRole('button', { name: 'Save preferences' }))
+  expect(screen.getByRole('alert')).toHaveTextContent('5 to 240')
+  await u.clear(session)
+  await u.type(session, '50')
+  await u.clear(pause)
+  await u.type(pause, '0')
+  await u.click(screen.getByRole('button', { name: 'Save preferences' }))
+  expect(JSON.parse(localStorage.getItem(prefix + 'preferences.main')!)).toMatchObject({
+    cap: 200,
+    session: 50,
+    pause: 0,
+  })
+  app.unmount()
+  mount('/settings')
+  expect(screen.getByLabelText('Break (minutes)')).toHaveValue('0')
+})
+
+it('keeps sample changes apart from personal records and starts fresh on re-entry', async () => {
+  const u = userEvent.setup()
+  const original = { ...newTask(), title: 'Personal reminder' }
+  await localRepository.put('tasks', original)
+  mount()
+  await u.click(screen.getByRole('button', { name: 'Try sample data' }))
+  expect(screen.queryByText(original.title)).toBeNull()
+  await u.click(screen.getByRole('button', { name: /^Complete Submit ML assignment$/ }))
+  await u.click(screen.getByRole('button', { name: 'Quick Add' }))
+  const dialog = screen.getByRole('dialog')
+  await u.type(
+    within(dialog).getByLabelText('Describe a task'),
+    'Practice task tomorrow, 30 minutes',
+  )
+  await u.click(within(dialog).getByRole('button', { name: 'Add task' }))
+  expect(within(dialog).getByText('Added Practice task')).toBeVisible()
+  await u.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
+  await u.click(screen.getByRole('button', { name: 'Back to my workspace' }))
+  expect(screen.getByText(original.title)).toBeVisible()
+  expect(screen.queryByText('Practice task')).toBeNull()
+  expect(Object.keys(localStorage)).toEqual([prefix + 'tasks.' + original.id])
+  await u.click(screen.getByRole('button', { name: 'Try sample data' }))
+  expect(screen.getByRole('button', { name: 'Complete Submit ML assignment' })).toBeVisible()
+  expect(screen.queryByText('Practice task')).toBeNull()
+})
+it('keeps an unsaved sentence available to retry after a write error', async () => {
+  const u = userEvent.setup()
+  mount()
+  const field = screen.getByLabelText('Describe a task')
+  await u.type(field, 'Call tutor tomorrow')
+  vi.spyOn(localRepository, 'put').mockRejectedValueOnce(new Error('Could not save this task'))
+  try {
+    await u.click(screen.getByRole('button', { name: 'Add task' }))
+    expect(screen.getByRole('alert')).toHaveTextContent('Could not save this task')
+    expect(field).toHaveValue('Call tutor tomorrow')
+    await u.click(screen.getByRole('button', { name: 'Add task' }))
+    expect(screen.getByText('Added Call tutor')).toBeVisible()
+    expect(field).toHaveValue('')
+  } finally {
+    vi.restoreAllMocks()
   }
 })

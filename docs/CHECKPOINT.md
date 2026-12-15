@@ -1,9 +1,7 @@
-# Dayvia · editable MVP
+# Dayvia task capture update
 
-Milestone 1 was pushed by Kyaw. This release combines the remaining personal-workspace functionality in one source package for review and a manual push.
+The Overview and Quick Add flows save a task from one sentence. Users can inspect the parsed deadline and edit it after saving. A suggested importance rating and an explanation accompany the deadline-based priority. Existing importance ratings and manual priority choices are preserved.
 
-The tested assignment workflow is capture → confirm the Friday 1 pm deadline and estimate → create → generate → accept → calendar. With a 90-minute estimate and default preferences, a morning plan can split the work into a 50-minute session and a 40-minute session with a 10-minute break.
+The temporary sample workspace includes six tasks, a project, a milestone, a fixed lecture and a note. Tasks, plans, preferences and attachments in that workspace use in-memory storage. Leaving or refreshing resets it.
 
-Device mode opens immediately. The local Firebase Emulator Suite covers account and access-rule tests. Cloud project selection, billing and publishing are owner decisions. README.md includes the Windows update commands, architecture, extension points, tests and release boundaries.
-
-Release verification passed: 15 Vitest checks, 3 Firebase emulator integration tests, ESLint, strict TypeScript and the production build. The standalone device preview was opened in Chrome and both the dashboard and saved schedule were inspected.
+The README includes a three-minute walkthrough, commands for applying the patch on a feature branch, and the source files to edit. The ZIP contains the full editable project and a patch for the previous MVP.

@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { format } from 'date-fns'
+import { addDays, format } from 'date-fns'
 import { CalendarClock, RefreshCw, Timer, Trash2 } from 'lucide-react'
 import { Link } from 'react-router-dom'
 import { Button } from '@/components/ui/button'
@@ -17,8 +17,8 @@ import {
 import { id, type Slot } from '@/domain/model'
 import { useSession } from '@/services/session'
 export function Planner() {
-  const { data, prefs, now, repo, report } = useSession()
-  const [day, select] = useState(dayKey(now))
+  const { data, prefs, now, repo, report, mode } = useSession()
+  const [day, select] = useState(() => dayKey(mode === 'Sample' ? addDays(now, 1) : now))
   const [draft, setDraft] = useState<{
     slots: Slot[]
     base: string
