@@ -1,3 +1,5 @@
+import { DriveProvider } from '@/features/vault/Connection'
+import { Vault } from '@/features/vault/Vault'
 import { DesktopReminders } from '@/features/DesktopReminders'
 import { useState } from 'react'
 import { Navigate, Route, Routes } from 'react-router-dom'
@@ -19,7 +21,9 @@ import { newTask, type Task } from '@/domain/model'
 export function App() {
   return (
     <SessionProvider login={<Auth />}>
-      <Workspace />
+      <DriveProvider>
+        <Workspace />
+      </DriveProvider>
     </SessionProvider>
   )
 }
@@ -40,6 +44,7 @@ function Workspace() {
         <Route path="/planner" element={<Planner />} />
         <Route path="/calendar" element={<Calendar open={open} />} />
         <Route path="/projects" element={<Projects open={open} />} />
+        <Route path="/vault" element={<Vault />} />
         <Route path="/notes" element={<Notes workspace={workspace} open={open} />} />
         <Route path="/notifications" element={<Notifications />} />
         <Route path="/settings" element={<Settings workspace={workspace} />} />

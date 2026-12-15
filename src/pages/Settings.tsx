@@ -95,7 +95,7 @@ export function Settings({ workspace }: { workspace: Workspace }) {
               />
             </label>
             <label>
-              Profile picture
+              Profile picture (this browser)
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"

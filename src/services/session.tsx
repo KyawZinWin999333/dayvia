@@ -1,3 +1,4 @@
+import { OfflineFiles } from '@/features/vault/OfflineFiles'
 import {
   createContext,
   useContext,
@@ -12,10 +13,11 @@ import { localRepository, type Repository } from './repository'
 import { emptyData, defaults, type Data } from '@/domain/model'
 import { createSampleWorkspace } from './sample'
 const cloud =
-  import.meta.env.MODE === 'emulator' ||
-  import.meta.env.VITE_USE_EMULATORS === 'true' ||
-  import.meta.env.VITE_DATA_MODE === 'firebase' ||
-  Boolean(import.meta.env.VITE_FIREBASE_PROJECT_ID)
+  import.meta.env.MODE !== 'device' &&
+  (import.meta.env.MODE === 'emulator' ||
+    import.meta.env.VITE_USE_EMULATORS === 'true' ||
+    import.meta.env.VITE_DATA_MODE === 'firebase' ||
+    (!import.meta.env.VITE_DATA_MODE && Boolean(import.meta.env.VITE_FIREBASE_PROJECT_ID)))
 type Identity = { uid: string; email: string; verified: boolean }
 type Session = ReturnType<typeof useTeams> & {
   repo: Repository
@@ -38,6 +40,7 @@ export function SessionProvider({ children, login }: { children: ReactNode; logi
     [authReady, ready] = useState(!cloud),
     [error, setError] = useState(''),
     [retry, setRetry] = useState(0)
+  const [offline, setOffline] = useState('')
   const [adapter, setAdapter] = useState<Repository | null>(cloud ? null : localRepository)
   useEffect(() => {
     if (!cloud) return
@@ -51,6 +54,11 @@ export function SessionProvider({ children, login }: { children: ReactNode; logi
           f.auth,
           async (account) => {
             const turn = ++generation
+            setOffline('')
+            if (account && !navigator.onLine) {
+              setOffline(account.uid)
+              return
+            }
             setAdapter(null)
             setUser(null)
             setError('')
@@ -91,6 +99,7 @@ export function SessionProvider({ children, login }: { children: ReactNode; logi
       stop()
     }
   }, [retry])
+  if (offline) return <OfflineFiles key={offline} uid={offline} />
   if (error)
     return (
       <div className="gate">

@@ -1,20 +1,15 @@
-# Dayvia shared projects release
+# Dayvia • Firebase and Vault
 
-Base revision on main is 729f90b. The update includes the full source, refreshed screenshots and a patch for that revision. Open the README for Windows setup, upgrade instructions and the two-account walkthrough.
+This update builds on PR #2 (c7e0a20), preserving Quick Capture. It adds Vault, separate Firebase and Drive configuration checks and Windows file type handling. Google Drive replaces Firebase Storage for cloud files.
 
-## Changed files
+## Local verification
 
-- Shared projects and roles use src/features/Shared.tsx, src/services/teams.ts, src/hooks/useTeams.ts, src/features/Projects.tsx, src/features/Files.tsx, src/services/session.tsx, firestore.rules and storage.rules.
-- Invitations, desktop reminders and sign-in use src/App.tsx, src/components/layout/Shell.tsx, src/features/Notifications.tsx, src/features/DesktopReminders.tsx, src/features/Auth.tsx, src/pages/Settings.tsx and .env.example.
-- Priority settings, availability, recovery and completed projects use src/domain/model.ts, src/domain/intelligence.ts, src/features/Tasks.tsx, src/features/QuickCapture.tsx, src/features/Planner.tsx, src/pages/Calendar.tsx, src/pages/Overview.tsx and src/styles/app.css.
-- The demo and verification use package.json, scripts/firebase.integration.mjs, tests/intelligence.test.ts and tests/workspace.test.tsx. README.md and docs contain setup details and screenshots.
+The 90 unit and component tests, lint and production build passed. See [Windows setup](VAULT.md) for the manual checks. No Java is required for this path. The optional Firebase emulator tests were not run for this update.
 
-## Verification
+## Verify with your project
 
-24 app tests and five Firebase emulator tests passed. ESLint, TypeScript and the production build passed. Vite reports a large initial JavaScript bundle.
-
-Two local accounts exercised verification, invitation acceptance, file download, viewer access, promotion, live task progress, member removal and sign-out through the browser. The standalone preview passed desktop and mobile-width checks. The desktop notification permission and deduplication test uses a browser API mock. The Google credential test uses the Auth emulator. The live Google popup could not load in the test environment.
-
-## Owner actions
-
-Review the staged patch, commit and push the feature branch, then merge it into main. Online publishing requires the selected Firebase project, authorized CLI session, web configuration, deployed rules and approval. Background reminders after the browser closes are outside this local release.
+- Enable Email/Password and publish the reviewed rules in the default Firestore database.
+- Check a verified account and a task across browsers. A separate account must have its own private records.
+- Test browser uploads separately from cloud uploads. Check the sample in the connected Google Drive.
+- Check sharing with a second consenting user, including Viewer, Editor, revoke, offline copies, protection and restore.
+- Keep .env.local private. Review local changes and new files before any commit. Hosting is outside this setup.

@@ -1,4 +1,3 @@
-import { TextEncoder } from 'node:util'
 import { after, before, test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
@@ -26,14 +25,12 @@ import {
   serverTimestamp,
   terminate,
 } from 'firebase/firestore'
-import { ref, uploadBytes, getBytes, deleteObject } from 'firebase/storage'
 const projectId = 'demo-dayvia'
 let env
 before(async () => {
   env = await initializeTestEnvironment({
     projectId,
     firestore: { host: '127.0.0.1', port: 8080 },
-    storage: { host: '127.0.0.1', port: 9199 },
   })
 })
 after(async () => {
@@ -133,30 +130,6 @@ test('private tasks, profiles, projects, role exclusion and validation', async (
     ),
   )
 })
-test('owner file upload, read, download and delete; reject other users, guests, type and size', async () => {
-  const location = 'gs://demo-dayvia.appspot.com'
-  const store = env.authenticatedContext('alice').storage(location),
-    path = 'users/alice/files/f'
-  const file = ref(store, path),
-    bytes = new TextEncoder().encode('Dayvia test attachment')
-  await assertSucceeds(uploadBytes(file, bytes, { contentType: 'text/plain' }))
-  assert.deepEqual(new Uint8Array(await getBytes(file)), bytes)
-  for (const ctx of [env.authenticatedContext('bob'), env.unauthenticatedContext()]) {
-    const other = ref(ctx.storage(location), path)
-    await assertFails(getBytes(other))
-    await assertFails(deleteObject(other))
-  }
-  await assertFails(
-    uploadBytes(ref(store, 'users/alice/files/bad'), bytes, { contentType: 'text/html' }),
-  )
-  await assertFails(
-    uploadBytes(ref(store, 'users/alice/files/big'), new Uint8Array(5242881), {
-      contentType: 'text/plain',
-    }),
-  )
-  await assertSucceeds(deleteObject(file))
-})
-
 test('team invites, verified identity, task roles, revocation and shared file access', async () => {
   const {
     writeBatch,
@@ -231,12 +204,20 @@ test('team invites, verified identity, task roles, revocation and shared file ac
   await assertSucceeds(getDoc(doc(b, taskPath)))
   await assertFails(getDoc(doc(e, taskPath)))
   const path = project + '/files/notes'
-  const text = new TextEncoder().encode('Notes')
-  const file = (user) => ref(user.storage('gs://demo-dayvia.appspot.com'), path)
-  await assertSucceeds(uploadBytes(file(alice), text, { contentType: 'text/plain' }))
-  await assertSucceeds(getBytes(file(bob)))
-  await assertFails(getBytes(file(eve)))
-  await assertFails(deleteObject(file(bob)))
+  const entry = {
+    id: 'notes',
+    kind: 'project',
+    target: project.split('/').pop(),
+    size: 5,
+    created: Date.now(),
+    type: 'text/plain',
+    name: 'Notes',
+    driveId: 'example',
+  }
+  await assertSucceeds(setDoc(doc(a, path), entry))
+  await assertSucceeds(getDoc(doc(b, path)))
+  await assertFails(getDoc(doc(e, path)))
+  await assertFails(deleteDoc(doc(b, path)))
   await assertSucceeds(updateDoc(doc(a, project), { 'roles.bob': 'editor' }))
   await assertSucceeds(updateDoc(doc(b, taskPath), { status: 'completed' }))
   await assertSucceeds(updateDoc(doc(b, project), { description: 'Ready' }))
@@ -248,7 +229,7 @@ test('team invites, verified identity, task roles, revocation and shared file ac
     updateDoc(doc(a, project), { 'roles.bob': deleteField(), 'emails.bob': deleteField() }),
   )
   await assertFails(getDoc(doc(b, taskPath)))
-  await assertFails(getBytes(file(bob)))
+  await assertFails(getDoc(doc(b, path)))
   await assertFails(join(b))
   await env.withSecurityRulesDisabled(async (ctx) =>
     setDoc(doc(ctx.firestore(), key), {
@@ -257,7 +238,7 @@ test('team invites, verified identity, task roles, revocation and shared file ac
     }),
   )
   await assertFails(join(b))
-  await assertSucceeds(deleteObject(file(alice)))
+  await assertSucceeds(deleteDoc(doc(a, path)))
 })
 
 test('Firebase accepts a simulated Google identity in the local emulator', async () => {
@@ -283,4 +264,45 @@ test('Firebase accepts a simulated Google identity in the local emulator', async
   } finally {
     await deleteApp(app)
   }
+})
+
+test('only verified users may opt in their own address and no one can list recipients', async () => {
+  const { getDocs, collection } = await import('firebase/firestore')
+  const a = env
+    .authenticatedContext('alice', { email: 'ALICE@example.test', email_verified: true })
+    .firestore()
+  const b = env
+    .authenticatedContext('bob', { email: 'bob@example.test', email_verified: true })
+    .firestore()
+  const c = env
+    .authenticatedContext('chris', { email: 'chris@example.test', email_verified: false })
+    .firestore()
+  const key = 'vaultRecipients/alice@example.test'
+  await assertSucceeds(setDoc(doc(a, key), { enabled: true }))
+  await assertFails(setDoc(doc(b, key), { enabled: true }))
+  await assertFails(setDoc(doc(a, key), { enabled: true, uid: 'alice' }))
+  await assertSucceeds(getDoc(doc(b, key)))
+  await assertFails(getDoc(doc(c, key)))
+  await assertFails(getDocs(collection(b, 'vaultRecipients')))
+  await assertFails(deleteDoc(doc(b, key)))
+  await assertSucceeds(deleteDoc(doc(a, key)))
+})
+
+test('private file records require a Drive reference and reject embedded file contents', async () => {
+  const db = env.authenticatedContext('alex').firestore()
+  const key = 'users/alex/files/test'
+  const entry = {
+    id: 'test',
+    kind: 'task',
+    target: 't',
+    size: 3,
+    created: Date.now(),
+    type: 'text/plain',
+    name: 'Test.txt',
+    updatedAtServer: serverTimestamp(),
+  }
+  await assertFails(setDoc(doc(db, key), entry))
+  await assertFails(setDoc(doc(db, key), { ...entry, driveId: 'abc', contents: 'abc' }))
+  await assertSucceeds(setDoc(doc(db, key), { ...entry, driveId: 'abc' }))
+  await assertFails(getDoc(doc(env.authenticatedContext('other').firestore(), key)))
 })

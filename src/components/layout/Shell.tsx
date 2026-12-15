@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Compass,
   FolderKanban,
+  FolderLock,
   LayoutDashboard,
   Menu,
   Moon,
@@ -30,6 +31,7 @@ const pages = [
   { path: '/calendar', name: 'Calendar', icon: CalendarDays },
   { path: '/projects', name: 'My Projects', icon: FolderKanban },
   { path: '/notes', name: 'Notes', icon: NotebookPen },
+  { path: '/vault', name: 'Vault', icon: FolderLock },
   { path: '/notifications', name: 'Notifications', icon: Bell },
   { path: '/settings', name: 'Settings', icon: Settings2 },
 ]
