@@ -1090,7 +1090,7 @@ details[open] summary {
   border-radius: 12px;
   box-shadow: 0 3px 7px #45416a0a;
 }
-.capture input:not([type]) {
+.capture form .capture-sentence {
   flex: 1;
   background: white;
   border: 0;
@@ -1599,7 +1599,7 @@ button:hover .plain-title,
   gap: 8px;
   align-items: stretch;
 }
-.quick-dialog form input {
+.quick-dialog form .capture-sentence {
   min-width: 0;
   flex: 1;
 }
@@ -1704,4 +1704,167 @@ button:hover .plain-title,
 .team-board > div:first-child > .text-action {
   display: block;
   margin-top: 6px;
+}
+
+/* Quick capture shares the same preview on Overview and in Quick Add. */
+.capture-draft,
+.capture-repair {
+  display: grid;
+  gap: 10px;
+  padding: 14px 16px;
+  border-radius: 13px;
+  background: var(--soft);
+  border: 1px solid var(--border);
+  font-size: 0.88rem;
+  overflow-wrap: anywhere;
+}
+.capture-content > .capture-draft {
+  margin-top: 12px;
+  color: #322d57;
+  background: #ffffffb5;
+  border-color: #dcd8ed;
+}
+.capture-head,
+.capture-facts,
+.capture-meta,
+.capture-facts span,
+.capture-meta span,
+.capture-head button,
+.capture-warning {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.capture-head,
+.capture-facts,
+.capture-meta,
+.capture-facts span {
+  flex-wrap: wrap;
+}
+.capture-head {
+  justify-content: space-between;
+}
+.capture-head strong {
+  font-size: 1.05rem;
+  letter-spacing: -0.025em;
+}
+.capture-head button {
+  font-size: 0.83rem;
+  white-space: nowrap;
+}
+.capture-content > .capture-draft .text-action {
+  color: #5144a1;
+}
+.capture-facts,
+.capture-meta {
+  gap: 8px 18px;
+}
+.capture-facts span,
+.capture-meta span {
+  font-size: 0.82rem;
+}
+.capture-facts em {
+  font-style: normal;
+  font-size: 0.69rem;
+  color: var(--muted);
+  padding: 2px 6px;
+  border-radius: 5px;
+  background: var(--card);
+}
+.capture-meta {
+  color: var(--muted);
+}
+.capture-meta span:first-child {
+  padding: 3px 9px;
+  background: var(--active);
+  border-radius: 6px;
+  color: var(--accent);
+  font-weight: 600;
+}
+.capture-content > .capture-draft .capture-meta {
+  color: #554f75;
+}
+.capture-content > .capture-draft .capture-meta span:first-child,
+.capture-content > .capture-draft .capture-facts em {
+  color: #54468d;
+  background: #eae6fe;
+}
+.capture-warning {
+  align-items: flex-start;
+  color: var(--ink);
+}
+.capture-warning svg {
+  flex: none;
+  margin-top: 2px;
+}
+.capture-content > .capture-draft .capture-warning {
+  color: #893714;
+}
+.capture-repair {
+  margin-bottom: 14px;
+  justify-items: start;
+}
+
+.capture-content > form .capture-sentence {
+  color-scheme: light;
+}
+.capture-sentence:focus-visible {
+  outline: 2px solid #8272cb;
+  outline-offset: -2px;
+}
+.capture form .capture-sentence,
+.quick-dialog form .capture-sentence {
+  field-sizing: content;
+  min-height: 42px;
+  max-height: 132px;
+  margin: 0;
+  resize: none;
+  line-height: 1.55;
+  padding: 10px;
+  width: 100%;
+  overflow-wrap: anywhere;
+}
+.capture form .ui-button,
+.quick-dialog form .ui-button {
+  align-self: flex-end;
+}
+.capture-art i {
+  bottom: auto;
+  top: 55%;
+  transform: rotate(-7deg);
+}
+.capture-art i:nth-child(2) {
+  bottom: auto;
+  top: 60%;
+}
+.capture-art i:nth-child(3) {
+  bottom: auto;
+  top: 66%;
+}
+@media (max-width: 670px) {
+  .capture-draft {
+    padding: 12px;
+    gap: 10px;
+  }
+  .capture-meta {
+    gap: 8px 12px;
+  }
+  .capture-facts {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+  .capture form .capture-sentence,
+  .quick-dialog form .capture-sentence {
+    flex: none;
+    min-height: 52px;
+  }
+  .quick-dialog form {
+    flex-wrap: wrap;
+  }
+  .quick-dialog form button {
+    margin-left: auto;
+  }
+  .capture-art i {
+    opacity: 0.5;
+  }
 }
