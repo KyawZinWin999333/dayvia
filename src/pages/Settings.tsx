@@ -13,7 +13,7 @@ const minuteFields = [
   ['pause', 'Break (minutes)', 0, 120],
 ] as const
 export function Settings({ workspace }: { workspace: Workspace }) {
-  const { prefs, repo, identity, mode, report, sampleBlobs } = useSession(),
+  const { prefs, repo, identity, mode, report } = useSession(),
     [p, set] = useState({ ...prefs }),
     { busy, run, errorNode } = useSubmit()
   const [minutes, setMinutes] = useState({
@@ -62,27 +62,21 @@ export function Settings({ workspace }: { workspace: Workspace }) {
                   )
                     throw Error('Choose a JPG, PNG or WebP up to 5 MB.')
                   const key = id()
-                  await blobOperation(identity?.uid, 'put', key, photo, sampleBlobs)
+                  await blobOperation(identity?.uid, 'put', key, photo)
                   next = { ...next, avatar: key }
                 }
                 try {
                   await repo.put('preferences', next)
                 } catch (e) {
                   if (photo && next.avatar)
-                    await blobOperation(
-                      identity?.uid,
-                      'delete',
-                      next.avatar,
-                      undefined,
-                      sampleBlobs,
-                    )
+                    await blobOperation(identity?.uid, 'delete', next.avatar)
                   throw e
                 }
                 choosePhoto(null)
                 set(next)
                 report('Preferences saved')
                 if (prefs.avatar && next.avatar !== prefs.avatar)
-                  await blobOperation(identity?.uid, 'delete', prefs.avatar, undefined, sampleBlobs)
+                  await blobOperation(identity?.uid, 'delete', prefs.avatar)
               })
             }}
           >
@@ -95,7 +89,7 @@ export function Settings({ workspace }: { workspace: Workspace }) {
               />
             </label>
             <label>
-              Profile picture
+              Profile picture (this browser)
               <input
                 type="file"
                 accept="image/jpeg,image/png,image/webp"
@@ -223,9 +217,7 @@ export function Settings({ workspace }: { workspace: Workspace }) {
             <p className="sub">
               {mode === 'Device'
                 ? 'Device workspace. Records stay in this browser profile.'
-                : mode === 'Sample'
-                  ? 'Practice workspace. Changes last until you leave or reload.'
-                  : mode + ' workspace · ' + identity?.email}
+                : mode + ' workspace · ' + identity?.email}
             </p>
             {identity && !identity.verified && (
               <p className="sub">

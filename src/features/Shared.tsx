@@ -86,6 +86,9 @@ export function SharedProjects() {
   const [selected, select] = useState('')
   const [creating, create] = useState(false)
   const team = teams.find((t) => t.id === selected)
+  useEffect(() => {
+    if (selected && !team) select('')
+  }, [selected, team])
   if (!identity)
     return (
       <section className="panel">
@@ -99,6 +102,10 @@ export function SharedProjects() {
   return (
     <div className="stack">
       {teamError && <p role="alert">{teamError}</p>}
+      <p className="sub">
+        Project invitations appear here and in Notifications. Sharing a project does not grant
+        access to its Google Drive files.
+      </p>
       {!identity.verified && (
         <p className="panel">
           Verify your email to receive invitations.{' '}
@@ -147,7 +154,14 @@ export function SharedProjects() {
           <TeamForm close={() => create(false)} />
         </Modal>
       )}
-      {team && <TeamBoard key={team.id} team={team} uid={identity.uid} close={() => select('')} />}
+      {team && (
+        <TeamBoard
+          key={team.id + ':' + team.roles[identity.uid]}
+          team={team}
+          uid={identity.uid}
+          close={() => select('')}
+        />
+      )}
     </div>
   )
 }
@@ -225,6 +239,13 @@ function TeamBoard({ team, uid, close }: { team: Team; uid: string; close: () =>
       ) : (
         <div className="team-board">
           <div>
+            <p className="sub">
+              {uid === owner
+                ? 'Owner · Manage members and edit tasks'
+                : writable
+                  ? 'Editor · You can edit project details and tasks'
+                  : 'Viewer · Read only'}
+            </p>
             <p>{team.description}</p>
             {team.due !== null && <small>Due {format(team.due, 'd MMM yyyy, h:mm a')}</small>}
             {writable && (

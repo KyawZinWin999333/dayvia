@@ -7,5 +7,10 @@ export default defineConfig({
   base: './',
   plugins: [react(), tailwindcss()],
   resolve: { alias: { '@': fileURLToPath(new URL('./src', import.meta.url)) } },
-  test: { environment: 'jsdom', setupFiles: ['./tests/setup.ts'] },
+  test: {
+    // Never open the developer's signed-in workspace during local regression tests.
+    env: { VITE_DATA_MODE: 'device', VITE_USE_EMULATORS: 'false', VITE_GOOGLE_CLIENT_ID: '' },
+    environment: 'jsdom',
+    setupFiles: ['./tests/setup.ts'],
+  },
 })

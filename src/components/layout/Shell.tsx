@@ -7,6 +7,7 @@ import {
   ChevronRight,
   Compass,
   FolderKanban,
+  FolderLock,
   LayoutDashboard,
   Menu,
   Moon,
@@ -30,6 +31,7 @@ const pages = [
   { path: '/calendar', name: 'Calendar', icon: CalendarDays },
   { path: '/projects', name: 'My Projects', icon: FolderKanban },
   { path: '/notes', name: 'Notes', icon: NotebookPen },
+  { path: '/vault', name: 'Vault', icon: FolderLock },
   { path: '/notifications', name: 'Notifications', icon: Bell },
   { path: '/settings', name: 'Settings', icon: Settings2 },
 ]
@@ -43,7 +45,7 @@ export function Shell({
   children: ReactNode
 }) {
   const { pathname } = useLocation(),
-    { data, prefs, identity, mode, now, invites, sampleBlobs, switchSample } = useSession(),
+    { data, prefs, identity, mode, now, invites } = useSession(),
     [more, setMore] = useState(false)
   const [avatar, setAvatar] = useState('')
   useEffect(() => {
@@ -51,7 +53,7 @@ export function Shell({
       url = ''
     setAvatar('')
     if (prefs.avatar)
-      void blobOperation(identity?.uid, 'get', prefs.avatar, undefined, sampleBlobs)
+      void blobOperation(identity?.uid, 'get', prefs.avatar)
         .then((blob) => {
           if (blob && alive) {
             url = URL.createObjectURL(blob)
@@ -63,7 +65,7 @@ export function Shell({
       alive = false
       if (url) URL.revokeObjectURL(url)
     }
-  }, [prefs.avatar, identity?.uid, sampleBlobs])
+  }, [prefs.avatar, identity?.uid])
   const title = pages.find((p) => p.path === pathname)?.name || 'Overview',
     isDark = workspace.theme === 'dark'
   const read = new Set(data.receipts.map((r) => r.id)),
@@ -114,16 +116,8 @@ export function Shell({
             <Compass size={19} />
           </span>
           <div>
-            <strong>
-              {prefs.name || (mode === 'Sample' ? 'Sample workspace' : 'Personal workspace')}
-            </strong>
-            <small>
-              {mode === 'Sample'
-                ? 'Practice data'
-                : mode === 'Device'
-                  ? 'On this device'
-                  : mode + ' workspace'}
-            </small>
+            <strong>{prefs.name || 'Personal workspace'}</strong>
+            <small>{mode === 'Device' ? 'On this device' : mode + ' workspace'}</small>
           </div>
         </div>
         <nav aria-label="Main navigation">{pages.map(nav)}</nav>
@@ -136,12 +130,8 @@ export function Shell({
             )}
           </span>
           <div>
-            <strong>
-              {prefs.name || (mode === 'Sample' ? 'Sample workspace' : 'Personal workspace')}
-            </strong>
-            <small>
-              {identity?.email || (mode === 'Sample' ? 'Practice data' : 'Local storage')}
-            </small>
+            <strong>{prefs.name || 'Personal workspace'}</strong>
+            <small>{identity?.email || 'Local storage'}</small>
           </div>
         </div>
       </aside>
@@ -169,17 +159,6 @@ export function Shell({
           </div>
         </header>
         <main id="main-content" tabIndex={-1}>
-          {mode === 'Sample' && (
-            <aside className="sample-banner" aria-label="Sample workspace">
-              <span>
-                <strong>Sample workspace</strong>
-                <small>Try changes here. Leaving or refreshing resets the examples.</small>
-              </span>
-              <Button variant="outline" onClick={switchSample}>
-                Back to my workspace
-              </Button>
-            </aside>
-          )}
           {children}
           {workspace.message && <p role="status">{workspace.message}</p>}
         </main>

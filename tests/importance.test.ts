@@ -2,7 +2,7 @@ import { expect, it } from 'vitest'
 import { newTask } from '@/domain/model'
 import { quickParse, score, generate, dayKey, overlap } from '@/domain/intelligence'
 import { suggestImportance, withImportance } from '@/domain/importance'
-import { sampleData } from '@/services/sample'
+import { sampleData } from './fixtures/tasks'
 import { addDays } from 'date-fns'
 
 it('separates importance cues from deadline urgency and respects manual settings', () => {

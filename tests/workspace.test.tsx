@@ -121,30 +121,28 @@ it('accepts empty minute drafts and saves normalized, bounded numbers', async ()
   expect(screen.getByLabelText('Break (minutes)')).toHaveValue('0')
 })
 
-it('keeps sample changes apart from personal records and starts fresh on re-entry', async () => {
+it('opens only personal records and keeps Quick Add available', async () => {
   const u = userEvent.setup()
   const original = { ...newTask(), title: 'Personal reminder' }
   await localRepository.put('tasks', original)
   mount()
-  await u.click(screen.getByRole('button', { name: 'Try sample data' }))
-  expect(screen.queryByText(original.title)).toBeNull()
-  await u.click(screen.getByRole('button', { name: /^Complete Submit ML assignment$/ }))
+  expect(screen.getByText(original.title)).toBeVisible()
+  expect(screen.queryByText(/try sample data|sample workspace/i)).toBeNull()
   await u.click(screen.getByRole('button', { name: 'Quick Add' }))
   const dialog = screen.getByRole('dialog')
-  await u.type(
-    within(dialog).getByLabelText('Describe a task'),
-    'Practice task tomorrow, 30 minutes',
-  )
+  await u.type(within(dialog).getByLabelText('Describe a task'), 'Call tutor tomorrow, 30 minutes')
   await u.click(within(dialog).getByRole('button', { name: 'Add task' }))
-  expect(within(dialog).getByText('Added Practice task')).toBeVisible()
+  expect(within(dialog).getByText('Added Call tutor')).toBeVisible()
   await u.click(within(dialog).getByRole('button', { name: 'Close dialog' }))
-  await u.click(screen.getByRole('button', { name: 'Back to my workspace' }))
-  expect(screen.getByText(original.title)).toBeVisible()
-  expect(screen.queryByText('Practice task')).toBeNull()
-  expect(Object.keys(localStorage)).toEqual([prefix + 'tasks.' + original.id])
-  await u.click(screen.getByRole('button', { name: 'Try sample data' }))
-  expect(screen.getByRole('button', { name: 'Complete Submit ML assignment' })).toBeVisible()
-  expect(screen.queryByText('Practice task')).toBeNull()
+  expect(Object.keys(localStorage).filter((k) => k.startsWith(prefix + 'tasks.'))).toHaveLength(2)
+})
+it('opens Vault without practice files and offers a real upload', async () => {
+  const u = userEvent.setup()
+  mount('/vault')
+  expect(await screen.findByText('Add your first document')).toBeVisible()
+  expect(screen.queryByText(/try sample data|sample library|practice library/i)).toBeNull()
+  await u.click(screen.getByRole('button', { name: 'Upload file' }))
+  expect(screen.getByLabelText('Save to')).toHaveValue('device')
 })
 it('keeps an unsaved sentence available to retry after a write error', async () => {
   const u = userEvent.setup()

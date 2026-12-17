@@ -11,7 +11,6 @@ import {
   serverTimestamp,
   setDoc,
 } from 'firebase/firestore'
-import { connectStorageEmulator, getStorage } from 'firebase/storage'
 import { collections, emptyData, type Data, type Tables } from '@/domain/model'
 import type { Repository } from './repository'
 const env = import.meta.env
@@ -30,15 +29,12 @@ const app = initializeApp({
   apiKey: emulator ? 'demo-key' : env.VITE_FIREBASE_API_KEY,
   authDomain: emulator ? 'demo-dayvia.firebaseapp.com' : env.VITE_FIREBASE_AUTH_DOMAIN,
   appId: emulator ? '1:123:web:demo' : env.VITE_FIREBASE_APP_ID,
-  storageBucket: emulator ? 'demo-dayvia.appspot.com' : env.VITE_FIREBASE_STORAGE_BUCKET,
 })
 export const auth = getAuth(app),
   db = getFirestore(app)
-export const bucket = emulator || env.VITE_FIREBASE_STORAGE_BUCKET ? getStorage(app) : null
 if (emulator) {
   connectAuthEmulator(auth, 'http://127.0.0.1:9099', { disableWarnings: true })
   connectFirestoreEmulator(db, '127.0.0.1', 8080)
-  if (bucket) connectStorageEmulator(bucket, '127.0.0.1', 9199)
 }
 export const ensureProfile = (uid: string) =>
   runTransaction(db, async (tx) => {

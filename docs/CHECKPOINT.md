@@ -1,20 +1,20 @@
-# Dayvia shared projects release
+# Dayvia release checks
 
-Base revision on main is 729f90b. The update includes the full source, refreshed screenshots and a patch for that revision. Open the README for Windows setup, upgrade instructions and the two-account walkthrough.
+The personal workspace starts directly in device or Firebase mode. Test records live in the test suite. No data migration, rules update, SDK setup or Java installation is needed for an already configured Vault checkout.
 
-## Changed files
+## Local checks
 
-- Shared projects and roles use src/features/Shared.tsx, src/services/teams.ts, src/hooks/useTeams.ts, src/features/Projects.tsx, src/features/Files.tsx, src/services/session.tsx, firestore.rules and storage.rules.
-- Invitations, desktop reminders and sign-in use src/App.tsx, src/components/layout/Shell.tsx, src/features/Notifications.tsx, src/features/DesktopReminders.tsx, src/features/Auth.tsx, src/pages/Settings.tsx and .env.example.
-- Priority settings, availability, recovery and completed projects use src/domain/model.ts, src/domain/intelligence.ts, src/features/Tasks.tsx, src/features/QuickCapture.tsx, src/features/Planner.tsx, src/pages/Calendar.tsx, src/pages/Overview.tsx and src/styles/app.css.
-- The demo and verification use package.json, scripts/firebase.integration.mjs, tests/intelligence.test.ts and tests/workspace.test.tsx. README.md and docs contain setup details and screenshots.
+Run `npm.cmd ci` after applying the update. Run `npm.cmd run verify` to lint, test and build. Tests isolate your configuration and use a simulated IndexedDB, Firebase session and Google Drive responses. Desktop and narrow-screen browser checks use the built app with a disposable local profile. No live credentials are bundled.
 
-## Verification
+## Live checks
 
-24 app tests and five Firebase emulator tests passed. ESLint, TypeScript and the production build passed. Vite reports a large initial JavaScript bundle.
+Open [the interactive checklist](ACCEPTANCE.html) from your local docs folder and keep it open while testing. Run `npm.cmd run start:cloud`. It validates local configuration formats, then starts Vite at http://localhost:5173. A successful format check alone cannot verify your project.
 
-Two local accounts exercised verification, invitation acceptance, file download, viewer access, promotion, live task progress, member removal and sign-out through the browser. The standalone preview passed desktop and mobile-width checks. The desktop notification permission and deduplication test uses a browser API mock. The Google credential test uses the Auth emulator. The live Google popup could not load in the test environment.
+- Confirm that a task created in one browser appears in a second signed-in session for the same account. Sign into a different account and check that private data stays separate.
+- Verify an upload in Google Drive, preview it, download it and try a saved offline copy.
+- Test permission changes with a second consenting account. Close the file before testing revoke. A previously downloaded copy remains available.
+- Test sharing restrictions, protection, Trash and restore with a disposable document.
+- Verify shared project membership separately from file access. An attachment reference does not grant Drive permissions.
+- Remove the test invitation grants and clean up only disposable records.
 
-## Owner actions
-
-Review the staged patch, commit and push the feature branch, then merge it into main. Online publishing requires the selected Firebase project, authorized CLI session, web configuration, deployed rules and approval. Background reminders after the browser closes are outside this local release.
+Read [Vault setup and troubleshooting](VAULT.md) if any step fails. Avoid publishing configuration files or sensitive test screenshots. Review changed files and run `git diff --cached --check` before committing. Hosting and pushing are separate manual decisions.

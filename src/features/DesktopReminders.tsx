@@ -6,9 +6,9 @@ import { Button } from '@/components/ui/button'
 
 const preferenceEvent = 'dayvia-desktop-change'
 function useDesktopPreference() {
-  const { identity, mode } = useSession()
+  const { identity } = useSession()
   const key = 'dayvia.desktop.' + (identity?.uid ?? 'local')
-  const available = mode !== 'Sample' && window.isSecureContext && 'Notification' in window
+  const available = window.isSecureContext && 'Notification' in window
   function enabled() {
     try {
       return (

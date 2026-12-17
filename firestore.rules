@@ -9,6 +9,15 @@ service cloud.firestore {
     return signedIn() && request.auth.token.email_verified == true
       && request.auth.token.email.lower() == email;
   }
+  // An exact email opt-in contains no file content, role or profile.
+  match /vaultRecipients/{email} {
+    allow get: if signedIn() && request.auth.token.email_verified == true;
+    allow list: if false;
+    allow create, update: if verified(email)
+      && request.resource.data.keys().hasOnly(['enabled'])
+      && request.resource.data.enabled == true;
+    allow delete: if verified(email);
+  }
   function team(id) { return get(/databases/$(database)/documents/teams/$(id)).data; }
   function belongs(d) {
     return signedIn() && d.roles[request.auth.uid] in ['viewer','editor'];
@@ -35,6 +44,14 @@ service cloud.firestore {
       && request.time < invite.sent + duration.value(7,'d')
       && !existsAfter(/databases/$(database)/documents/teamInvites/$(inviteId));
   }
+  // Only document references belong in attachment records.
+  function attachment(d) {
+    return d.keys().hasOnly(['id','kind','target','name','type','size','created','driveId','updatedAtServer'])
+      && d.name is string && d.name.size() > 0 && d.name.size() <= 255
+      && d.type is string && d.type.size() <= 128 && d.created is int
+      && d.size is int && d.size > 0 && d.size <= 5242880
+      && d.driveId is string && d.driveId.matches('^[a-zA-Z0-9_-]{1,256}$');
+  }
   match /teams/{id} {
     allow read: if belongs(resource.data);
     allow create: if signedIn() && validTeam(request.resource.data)
@@ -59,10 +76,7 @@ service cloud.firestore {
       allow read: if belongs(team(id));
       allow create: if edits(team(id)) && request.resource.data.id == fileId
         && request.resource.data.target == id && request.resource.data.kind == 'project'
-        && request.resource.data.size is int && request.resource.data.size > 0
-        && request.resource.data.size <= 5242880 && request.resource.data.created is int
-        && request.resource.data.name is string && request.resource.data.name.size() <= 255
-        && request.resource.data.type is string;
+        && attachment(request.resource.data);
       allow delete: if edits(team(id));
     }
   }
@@ -96,7 +110,7 @@ service cloud.firestore {
       || (kind=='preferences' && key=='main' && d.name is string && d.start.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.end.matches('^([01][0-9]|2[0-3]):[0-5][0-9]$') && d.start<d.end && d.days is list && d.days.size()<=7 && d.cap is int && d.cap>0 && d.cap<=1440 && d.session is int && d.session>=5 && d.session<=240 && d.pause is int && d.pause>=0 && d.pause<=120 && d.alerts is bool && (!('thresholds' in d) || thresholds(d.thresholds)))
       || (kind=='plans' && key.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$') && d.slots is list && d.slots.size()<=1440 && d.revision is string && d.savedAt is int)
       || (kind=='receipts' && d.readAt is int)
-      || (kind=='files' && d.name is string && d.kind in ['project','task'] && d.target is string && d.size>0 && d.size<=5242880)
+      || (kind=='files' && attachment(d) && d.kind in ['project','task'] && d.target is string)
      );
     }
     allow read,delete: if owner(uid) && kind in ['tasks','projects','events','plans','preferences','notes','files','receipts'];

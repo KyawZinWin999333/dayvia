@@ -55,6 +55,7 @@ export type Preferences = {
   alerts: boolean
 }
 export type Attachment = {
+  driveId?: string
   id: string
   name: string
   type: string

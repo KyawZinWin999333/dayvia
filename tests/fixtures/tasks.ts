@@ -2,7 +2,6 @@ import { addDays } from 'date-fns'
 import { atTime, dayKey } from '@/domain/intelligence'
 import { withImportance } from '@/domain/importance'
 import { defaults, emptyData, newTask, type Data, type Task } from '@/domain/model'
-import type { Repository } from './repository'
 
 export function sampleData(now = Date.now()): Data {
   const data = emptyData()
@@ -70,33 +69,4 @@ export function sampleData(now = Date.now()): Data {
     },
   ]
   return data
-}
-
-export function createSampleWorkspace() {
-  let data = sampleData()
-  const listeners = new Set<(data: Data) => void>()
-  const publish = () => listeners.forEach((receive) => receive(data))
-  const repo: Repository = {
-    watch(receive) {
-      listeners.add(receive)
-      receive(data)
-      return () => {
-        listeners.delete(receive)
-      }
-    },
-    async put(kind, item) {
-      data = { ...data, [kind]: [...data[kind].filter((row) => row.id !== item.id), item] }
-      publish()
-    },
-    async remove(kind, id) {
-      data = { ...data, [kind]: data[kind].filter((row) => row.id !== id) }
-      publish()
-    },
-    async savePlan(plan, expected) {
-      if ((data.plans.find((item) => item.id === plan.id)?.revision || '') !== expected)
-        throw Error('The saved plan changed. Generate a fresh draft.')
-      await repo.put('plans', plan)
-    },
-  }
-  return { repo, blobs: new Map<string, Blob>() }
 }
