@@ -1,0 +1,38 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Learn how Dayvia handles account information, coursework, Drive permissions and offline files.">
+  <title>Privacy policy · Dayvia</title>
+  <link rel="icon" href="/dayvia.svg">
+  <link rel="stylesheet" href="/dayvia-info.css">
+</head>
+<body>
+<header>
+  <a class="brand" href="/about.html"><img src="/dayvia.svg" width="36" height="36" alt="">Dayvia</a>
+  <nav aria-label="Main"><a href="/about.html">About</a><a href="/privacy.html">Privacy</a><a href="/terms.html">Terms</a><a href="/#/">Open app →</a></nav>
+</header>
+<main>
+<article>
+  <small>Dayvia</small><h1>Privacy policy</h1>
+  <p>Dayvia is a study planner and document library operated by Kyaw Zin Win. This policy explains what happens when you use a device workspace, sign in or connect Google Drive.</p>
+  <h2>Your account and workspace</h2>
+  <p>Firebase Authentication handles sign-in and verification. Dayvia uses your account ID, email and verification status to load your workspace and match invitations. When you sign in, Cloud Firestore stores workspace records such as tasks, dates, project details, notes, preferences, invitations and attachment references. Firebase Hosting serves the site. These services may process technical information such as IP addresses and request logs to operate and secure the service.</p>
+  <h2>Google Drive data</h2>
+  <p>Connecting Drive is optional. Dayvia uses the drive.file permission for files created by Dayvia or explicitly authorized through the app. Dayvia checks your Drive email so your signed-in account matches. To list and manage Vault files, it reads names, sizes, types, dates, folder labels, owner details and available permissions. It uses file contents to provide previews, downloads, version replacement and offline copies.</p>
+  <p>Dayvia sends uploads directly to Google Drive. Drive stores the cloud documents. Firestore stores attachment references, including file names and Drive IDs, rather than document contents. Dayvia keeps the Drive access token in browser memory for the current connection. Reconnect after reloading the page or when the token expires.</p>
+  <h2>Who can see your work</h2>
+  <p>Project members can see shared board records, member email addresses and attachment names. Access to the underlying Drive file is separate. When you share a document, Dayvia sends the recipient email and selected role to Drive. Google may email the recipient. Viewers can read and may download files. Editors can also replace their contents.</p>
+  <p>If you allow Vault invitations, Dayvia records your verified email in Firestore. Other verified users who know the exact email can check whether it accepts invitations. Choose <strong>Shared with Me → Stop invitations</strong> to remove the entry. Revoke existing permissions separately.</p>
+  <p>Dayvia uses Google data to provide the features you request. Dayvia does not sell Google user data or use it for advertising or training general AI models. Dayvia’s use and transfer of information received from Google APIs follows the <a href="https://developers.google.com/terms/api-services-user-data-policy">Google API Services User Data Policy</a>, including its Limited Use requirements.</p>
+  <h2>Storage, access and deletion</h2>
+  <p>Device records, local documents and selected offline copies stay in this browser until removed or cleared. Offline copies can remain after you sign out. Keep backups, and remove local copies before giving another person access to your device.</p>
+  <p>Cloud records remain until removed through the available controls or by the operator. An invitation can expire while its record remains. Delete unneeded records in Dayvia. For account removal, data access, corrections or records you cannot delete yourself, contact support from your registered email. We may need to verify your identity.</p>
+  <p>Disconnecting Drive ends the app connection. To remove Google authorization, visit <a href="https://myaccount.google.com/connections">your Google account connections</a>. Manage cloud originals and empty Trash in Google Drive. Removing a project member, detaching a file or deleting an account does not automatically erase Drive originals or copies held by others.</p>
+  <h2>Contact</h2><p>For privacy questions or deletion requests, email <a href="mailto:kyawzin.win@student.aiu.edu.my">kyawzin.win@student.aiu.edu.my</a>. Do not send passwords, tokens or sensitive files.</p>
+</article>
+</main>
+<footer><span>Dayvia by Kyaw Zin Win</span><nav aria-label="Information"><a href="/privacy.html">Privacy policy</a><a href="/terms.html">Terms of service</a><a href="mailto:kyawzin.win@student.aiu.edu.my">Contact support</a></nav></footer>
+</body>
+</html>
