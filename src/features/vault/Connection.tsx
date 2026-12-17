@@ -45,8 +45,12 @@ function Connect({ close, done }: { close: () => void; done: (d: Drive) => void 
     <Modal title="Connect Google Drive" close={close}>
       <div className="v-stack">
         <p>
-          Dayvia can manage the files you upload here and the ones you choose in Google Picker. Your
-          other Drive documents stay outside Vault.
+          Dayvia checks your Drive email and can preview, update, share and trash files you
+          upload or select through Google Picker. Your other files stay outside Vault.
+          Offline copies stay in this browser.{' '}
+          <a className="text-action" href="/privacy.html" target="_blank" rel="noreferrer">
+            Privacy policy
+          </a>
         </p>
         {unverified ? (
           <p>Verify your Dayvia email and refresh before connecting Drive.</p>

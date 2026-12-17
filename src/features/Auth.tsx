@@ -131,6 +131,11 @@ export function Auth() {
             ))}
         </div>
         {message && <p role="status">{message}</p>}
+        <nav className="actions" aria-label="Dayvia information">
+          <a className="text-action" href="/about.html">About Dayvia</a>
+          <a className="text-action" href="/privacy.html">Privacy policy</a>
+          <a className="text-action" href="/terms.html">Terms of service</a>
+        </nav>
       </section>
     </main>
   )
