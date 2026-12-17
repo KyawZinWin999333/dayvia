@@ -10,11 +10,11 @@ See [Quick Capture](docs/QUICK-CAPTURE.md) for date conventions and how to corre
 
 ## Dayvia Vault
 
-Open **Vault** in the sidebar, or **More → Vault** on mobile. Search, organize and preview coursework, protect important documents and restore them from Trash. Use **Try sample data** for an isolated practice library. Connect Google Drive for cloud files, then opt in with a verified Dayvia account to receive invitations.
+Open **Vault** in the sidebar, or **More → Vault** on mobile. Search, organize and preview coursework, protect important documents and restore them from Trash. Connect Google Drive for cloud files, then opt in with a verified Dayvia account to receive invitations.
 
 [Set up Firebase Spark and Google Drive from the beginning](docs/VAULT.md) · [Release checklist](docs/CHECKPOINT.md)
 
-![Dayvia Vault practice library](docs/vault.jpg)
+![Dayvia Vault with two local documents](docs/vault.jpg)
 
 ## Start on Windows
 
@@ -27,51 +27,23 @@ npm.cmd run dev -- --port 5173 --strictPort
 
 Open http://localhost:5173. Device mode works immediately and stores records in this browser. Use the same browser profile and address as Milestone 1 to access the earlier focus journal under **Notes**. Choose **Turn into task** to convert an entry. Relative dates are interpreted from the date of the original note. The original note is retained.
 
-### Try the update in three minutes
+### Verify a configured checkout
 
-1. On **Overview**, select **Try sample data**. You will see six tasks, a coursework project with a milestone, a note and a lecture on tomorrow’s calendar. The examples use your local date. Sample edits last until you leave or refresh.
-2. Type **Finish ML assignment by Friday at 1 pm, 90 minutes** and select **Add task**. Dayvia saves it to **My Tasks** immediately. The confirmation shows the date, estimate, importance and priority. Select **Why this priority?** for the reasoning, or **Edit task** to change the result. With no duration Dayvia uses 45 minutes. A recognized date without a time defaults to 5 pm.
-3. Compare the graded assignment, the future database exam and optional reading. A distant exam can have high importance while a nearer assignment ranks ahead of it. Open a task and select **Adjust importance or priority** to override either suggestion. Previously saved importance ratings are retained.
-4. In **Settings**, clear **Daily maximum (minutes)** and enter **0200**. Enter **010** for **Break (minutes)**. The fields should show **200** and **10**. Save, switch pages and return to check them. Zero is a valid break.
-5. Open **Smart Planner**. In the sample workspace it starts on tomorrow. Choose **Generate plan**, check that the sessions avoid the 10–11 am lecture shown under **Fixed events**, then **Accept & save plan**. Open **Calendar** and select tomorrow to see the sessions alongside the lecture. Use **Back to my workspace** to return to your own tasks.
-
-### Update an existing checkout after PR #2
-
-The patch targets main at c7e0a20. Save Dayvia-Firebase.zip in Downloads. Stop Vite and check the folder below. Run this block only once, in your clean Git checkout. The full dayvia directory is an alternative for a separate installation. Do not apply older patches.
+Keep your existing .env.local in the project root. To check a fresh checkout, follow [the configuration guide](docs/VAULT.md). From a configured project, these commands run the automated checks, open a local checklist, validate the settings and start Vite.
 
 ```powershell
-& {
-  $ErrorActionPreference = 'Stop'
-  Set-Location "$env:USERPROFILE\Downloads\Dayvia-Checkpoint\dayvia"
-  $changes = git status --porcelain
-  if ($LASTEXITCODE -ne 0 -or $changes) { throw 'Check git status and save any local edits first.' }
-  git switch main
-  if ($LASTEXITCODE -ne 0) { throw 'Cannot switch to main.' }
-  git pull --ff-only origin main
-  if ($LASTEXITCODE -ne 0) { throw 'Could not update main. Keep your changes.' }
-  $u = Join-Path $env:TEMP ("dayvia-" + [guid]::NewGuid())
-  Expand-Archive -LiteralPath "$env:USERPROFILE\Downloads\Dayvia-Firebase.zip" -DestinationPath $u
-  $patch = Join-Path $u 'dayvia-firebase.patch'
-  git apply --check "$patch"
-  if ($LASTEXITCODE -ne 0) { throw 'Patch does not match. Check whether Vault is already installed.' }
-  git switch -c feature/firebase-vault
-  if ($LASTEXITCODE -ne 0) { throw 'Check whether the branch already exists.' }
-  git apply "$patch"
-  if ($LASTEXITCODE -ne 0) { throw 'Patch failed. Check git status.' }
-  git status --short --branch
-}
+npm.cmd run verify
+Start-Process .\docs\ACCEPTANCE.html
+npm.cmd run start:cloud
 ```
 
-Review git status, including new files. Run the install and test commands below before connecting your project. No changes are committed or pushed automatically.
+Use [the checklist](docs/CHECKPOINT.md) to verify live Firebase and Drive access with disposable work. Keep the app running at http://localhost:5173. OAuth, Firestore rules and sync still require a live test after the configuration checker passes.
 
-```powershell
-& {
-  foreach ($step in @('ci','test','lint','build')) {
-    if ($step -eq 'ci') { npm.cmd ci } else { npm.cmd run $step }
-    if ($LASTEXITCODE -ne 0) { throw "Check the output for $step." }
-  }
-}
-```
+### First steps
+
+1. On **Overview**, type **Finish ML assignment by Friday at 1 pm, 90 minutes**. Check the deadline preview before choosing **Add task**. Open **Why this priority?** to see the calculation.
+2. Open **Smart Planner** and pick a future working day before the deadline. Choose **Generate plan**, check the sessions and click **Accept & save plan**. Review that date in **Calendar**.
+3. In **Vault**, choose **Upload file**. Check the destination before saving. A browser upload stays on that device. Connect Google Drive to choose cloud storage.
 
 ## What is included
 
@@ -82,21 +54,21 @@ Review git status, including new files. Run the install and test commands below 
 | Overview | Priority queue, due/completed/pending/overdue counts, deadline list, workload, project progress, activity, completion and priority charts. |
 | Calendar | Daily and weekly agendas, monthly date selector, project milestones, deadlines, fixed events and accepted sessions. |
 | Collaboration | In-app invitations, role management, shared tasks, progress, deadlines and member-only attachment references in Firebase mode. File permissions are managed separately in Drive. |
-| Projects and files | Private projects, tasks, milestones, archives, progress and attachments. Supports PDF, TXT, JPG, PNG, WebP, DOCX and PPTX up to 5 MB each. Images, PDFs and text can be previewed with browser support. |
+| Projects and files | Private projects, tasks, milestones, archives, progress and attachments. Supports PDF, TXT, CSV, JPG, PNG, WebP, DOCX, XLSX and PPTX up to 5 MB each. Images, PDFs and text can be previewed with browser support. |
 | Notes and notifications | Notes with an editable body, legacy focus entries on this device, deadline/event/milestone reminders, read status and reminder preference. |
 | Identity and preferences | Firebase email/password registration, login, verification email, password-reset email and logout. Display name, profile image, light/dark appearance and work preferences. |
 
 ## Screenshots
 
-![Sample workspace with an assignment and its priority queue](docs/overview.jpg)
+![Overview with an assignment and its priority queue](docs/overview.jpg)
 
-![Accepted sample schedule around the fixed lecture](docs/planner.jpg)
+![Accepted study schedule](docs/planner.jpg)
 
 ![Shared coursework with a task, file and two emulator accounts](docs/shared.jpg)
 
 ## Architecture
 
-React and TypeScript power the Vite application. React Router selects pages, Tailwind CSS and CSS variables style the interface, and Recharts renders analytics. Pure functions handle scheduling and priority calculations. A repository interface connects personal records to browser storage, the sample workspace or Firebase. Firebase Authentication identifies users. Firestore subscriptions synchronize boards, invitations and tasks. IndexedDB holds local files and selected offline snapshots. Google Drive stores signed-in attachments and cloud Vault documents. A session-scoped provider manages the OAuth token. Vitest and Testing Library exercise the local app and Drive contract.
+React and TypeScript power the Vite application. React Router selects pages, Tailwind CSS and CSS variables style the interface, and Recharts renders analytics. Pure functions handle scheduling and priority calculations. A repository interface connects personal records to browser storage or Firebase. Firebase Authentication identifies users. Firestore subscriptions synchronize boards, invitations and tasks. IndexedDB holds local files and selected offline snapshots. Google Drive stores signed-in attachments and cloud Vault documents. A session-scoped provider manages the OAuth token. Vitest and Testing Library exercise the local app and Drive contract.
 
 ## Where to edit
 
@@ -108,7 +80,7 @@ React and TypeScript power the Vite application. React Router selects pages, Tai
 | Task form, fields and validation | `src/features/Tasks.tsx`, `src/domain/model.ts` |
 | Sentence capture and confirmation | `src/features/QuickCapture.tsx` |
 | Importance signals, deadline weights and planning | `src/domain/importance.ts`, `src/domain/intelligence.ts` |
-| Sample records and dates | `src/services/sample.ts` |
+| Test-only task fixtures | `tests/fixtures/tasks.ts` |
 | Plan review and recovery | `src/features/Planner.tsx` |
 | Boards, invitations and permissions | `src/features/Shared.tsx`, `src/services/teams.ts`, `src/hooks/useTeams.ts`, `firestore.rules` |
 | Vault UI, storage, permissions, Google APIs and opt-in | `src/features/vault/`, `tests/vault.test.ts`, `scripts/check-setup.mjs` |
@@ -134,7 +106,7 @@ npm.cmd run lint
 npm.cmd run build
 ```
 
-Use `npm.cmd run check:firebase` for Firebase alone and `npm.cmd run check:setup` after adding Drive. For a temporary local-only workspace at a separate origin, use `npm.cmd run demo`. The main app, demo, test and build commands require no Java. The existing optional Auth and Firestore emulator suite is separate and is excluded from this workflow. The HTML preview is a separate device workspace. It carries no Firebase or Google credentials.
+Use `npm.cmd run check:firebase` for Firebase alone and `npm.cmd run check:setup` after adding Drive. For a temporary local-only workspace at a separate origin, use `npm.cmd run demo`. The main app, demo, test and build commands require no Java. The existing optional Auth and Firestore emulator suite is separate and is excluded from this workflow.
 
 ## Data model
 

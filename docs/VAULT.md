@@ -4,7 +4,7 @@ Use PowerShell and Node 24.16.0. Keep this page open beside the consoles. You ca
 
 ## 1. Open Dayvia locally
 
-If you already have the GitHub checkout, use the update steps in README.md to apply the patch. For a separate test, extract the ZIP to a new directory and open PowerShell in the inner dayvia folder with package.json. Do not replace your existing .git folder. Stop an old Vite server with Ctrl+C before restarting it.
+In an updated checkout, use the project root and keep .env.local in place. For a separate test, extract the ZIP to a new directory and open PowerShell in the inner dayvia folder with package.json. Do not replace your existing .git folder. Stop an old Vite server with Ctrl+C before restarting it.
 
 ```powershell
 node -v
@@ -12,13 +12,13 @@ npm.cmd ci
 npm.cmd run dev -- --port 5173 --strictPort
 ```
 
-Open [Dayvia Vault](http://localhost:5173/#/vault) after Vite starts. On a phone-sized screen, choose **More → Vault**. Select **Try sample data** to explore seven pretend documents. Open Research proposal, change the editor to a viewer, then revoke their access. Try restoring Early draft from Trash. **Back to my workspace** exits the practice session. Test with a disposable TXT file before using important work.
+Open [Dayvia Vault](http://localhost:5173/#/vault) after Vite starts. On a phone-sized screen, choose **More → Vault**. Choose **Upload file** to add a document. Test with a disposable TXT file before using important work.
 
 Device records stay in the current browser profile and origin. Your earlier tasks remain in that workspace when you enable Firebase. Accounts have separate workspaces. To return to device mode at the same address, stop Vite and run `npm.cmd run dev -- --mode device --port 5173 --strictPort`. A downloaded HTML preview has its own storage. Use localhost for cloud setup.
 
 ## 2. Configure Firebase Spark
 
-If the web app is already registered, skip straight to Authentication. The ZIP includes Dayvia-Firebase-Setup.html with project links, rules and a local .env.local builder.
+If the web app is already registered, skip straight to Authentication. An existing .env.local stays in place during the update.
 
 1. Sign in at [Firebase Console](https://console.firebase.google.com/) using your own Google account. Select **Create a project**, enter **Dayvia** and note the unique project ID that Firebase assigns. Skip Analytics and optional extras. Create the project. Check that it shows **Spark**. Leave billing unlinked.
 2. In **Project overview**, select the web icon **</>** or **Add app → Web**. Enter **Dayvia Web**. Leave Hosting unchecked and register the app. Dayvia already includes the Firebase SDK. Leave the configuration visible or reopen **Project settings → General → Your apps → SDK setup and configuration → Config**.
@@ -38,7 +38,7 @@ To test sign-in and tasks first, follow section 4 with Drive fields empty and ru
 
 1. Open [Google Cloud Console](https://console.cloud.google.com/). In the project selector choose the project with the **same project ID** as Firebase. Copy its numeric **project number** from the dashboard or Firebase general settings.
 2. In **APIs & Services → Library**, enable [Google Drive API](https://console.cloud.google.com/apis/library/drive.googleapis.com) and [Google Picker API](https://console.cloud.google.com/apis/library/picker.googleapis.com). Stay on the free standard quota. Keep billing and any paid quota tier off.
-3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), choose **Get started** if prompted. Set the name to **Dayvia**, supply your support and contact email, and choose **External** for personal Gmail accounts. Under **Audience**, keep **Testing** and add your Google address and a second consenting test address as test users. Under **Data Access**, add only `https://www.googleapis.com/auth/drive.file`. This limits Dayvia to app-created and specifically authorized files.
+3. In [Google Auth Platform](https://console.cloud.google.com/auth/overview), choose **Get started** if prompted. Set the name to **Dayvia**, supply your support and contact email, and choose **External** for personal Gmail accounts. If **Audience** is set to **Testing**, add both Google accounts as test users. An existing production OAuth audience needs no test-user list. Under **Data Access**, add only `https://www.googleapis.com/auth/drive.file`. This limits Dayvia to app-created and specifically authorized files.
 4. Under **Clients → Create client**, choose **Web application**. Name it **Dayvia local**. Under **Authorized JavaScript origins**, add exactly `http://localhost:5173` with no path, hash or trailing slash. Save the **client ID** ending in `.apps.googleusercontent.com`. This browser flow needs no client secret.
 5. In [APIs & Services → Credentials](https://console.cloud.google.com/apis/credentials), create a separate **API key** named **Dayvia Picker local**. Set its application restriction to **Websites** and allow `http://localhost:5173/*`. Restrict the key to **Google Picker API** and **Google Drive API**. Save. Keep your Firebase web key separate.
 

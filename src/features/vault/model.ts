@@ -1,7 +1,7 @@
 export type Grant = { id: string; email: string; role: 'reader' | 'writer' }
 export type Item = {
   id: string
-  source: 'device' | 'drive' | 'sample'
+  source: 'device' | 'drive'
   name: string
   type: string
   size: number
@@ -68,13 +68,13 @@ export function details(name: string, folder: string) {
     throw Error('Use a shorter folder name (up to 100 bytes).')
   return { name, folder }
 }
-export function createItem(file: File, folder: string, sample = false): Stored {
+export function createItem(file: File, folder: string): Stored {
   validate(file)
   return {
     item: {
       ...details(file.name, folder),
       id: crypto.randomUUID(),
-      source: sample ? 'sample' : 'device',
+      source: 'device',
       size: file.size,
       type: file.type,
       modified: Date.now(),

@@ -54,18 +54,23 @@ describe('Vault library', () => {
     expect(() => details('  ', '')).toThrow()
     expect(() => details('notes', '文'.repeat(40))).toThrow()
   })
-  it('separates sample sessions and preserves changes across routes', async () => {
-    const sample = new Map<string, Blob>()
-    const repo = localVault(undefined, sample)
-    const row = createItem(file(), 'Year 3', true)
-    await repo.put(row)
-    expect(
-      select(await localVault(undefined, sample).list(), 'My Files', 'ESSAY', 'Year 3'),
-    ).toEqual([row.item])
-    expect(select(await localVault(undefined, new Map()).list(), 'My Files', 'essay')).toEqual([])
+  it('keeps files across routes but isolates accounts and device-only storage', async () => {
+    const row = createItem(file(), 'Year 3')
+    await localVault('owner').put(row)
+    expect(select(await localVault('owner').list(), 'My Files', 'ESSAY', 'Year 3')).toEqual([
+      row.item,
+    ])
+    expect(await localVault('other').list()).toEqual([])
+    expect(await localVault().list()).toEqual([])
   })
-  it('keeps incoming, outgoing, offline and trash views distinct', async () => {
-    const rows = await localVault(undefined, new Map()).list()
+  it('keeps incoming, outgoing, offline and trash views distinct', () => {
+    const rows = [
+      { ...mine, role: 'reader' as const },
+      { ...mine, role: 'writer' as const },
+      { ...mine, grants: [{ id: 'a', email: 'amira@example.test', role: 'reader' as const }] },
+      { ...mine, name: 'Draft.txt', trash: true },
+      { ...mine, snapshot: true },
+    ]
     expect(select(rows, 'Shared with Me')).toHaveLength(2)
     expect(select(rows, 'Shared by Me', 'AMIRA')).toHaveLength(1)
     expect(select(rows, 'Trash')).toHaveLength(1)
@@ -124,8 +129,9 @@ describe('Drive API contract with simulated responses', () => {
     const calls = replay(raw, {}, shared, {}, shared, {})
     const api = drive()
     await api.share(mine, email, 'reader')
-    await api.share(mine, email, 'writer')
-    await api.share(mine, email, null)
+    const granted = { ...mine, grants: [{ id: 'p42', role: 'reader' as const, email }] }
+    await api.share(granted, email, 'writer')
+    await api.share(granted, email, null)
     expect(calls[1][0]).toContain('sendNotificationEmail=true')
     expect(JSON.parse(String(calls[1][1].body))).toEqual({
       emailAddress: email,
@@ -147,6 +153,29 @@ describe('Drive API contract with simulated responses', () => {
     await expect(drive().update(mine, { trash: true })).rejects.toThrow()
     expect(calls).toHaveLength(3)
   })
+  it('never silently re-grants a permission revoked in another window', async () => {
+    const email = 'peer@example.org'
+    const calls = replay(raw)
+    await expect(
+      drive().share(
+        { ...mine, grants: [{ id: 'removed', role: 'reader', email }] },
+        email,
+        'writer',
+      ),
+    ).rejects.toThrow(/Access changed/)
+    expect(calls).toHaveLength(1)
+  })
+  it('rechecks editing permission before replacing file bytes', async () => {
+    const calls = replay({
+      ...raw,
+      ownedByMe: false,
+      capabilities: { canEdit: false, canModifyContent: true },
+    })
+    await expect(drive().replace({ ...mine, role: 'writer' }, file())).rejects.toThrow(
+      /editing permission/,
+    )
+    expect(calls).toHaveLength(1)
+  })
   it('moves to trash and restores without deleting Drive originals', async () => {
     const calls = replay(raw, {}, { ...raw, trashed: true }, {})
     await drive().update(mine, { trash: true })
@@ -165,8 +194,10 @@ describe('Drive API contract with simulated responses', () => {
   })
 })
 it('rejects permanent deletion after a file was restored elsewhere', async () => {
-  const store = localVault(undefined, new Map())
-  const [i] = select(await store.list(), 'Trash')
+  const store = localVault('restore')
+  const row = createItem(file(), 'Old')
+  const i = { ...row.item, trash: true }
+  await store.put({ ...row, item: i })
   await store.put({ ...(await store.read(i)), item: { ...i, trash: false } })
   await expect(store.remove(i)).rejects.toThrow(/Refresh/)
   expect(select(await store.list(), 'My Files', i.name)).toHaveLength(1)

@@ -49,7 +49,7 @@ import './vault.css'
 
 const icons = [Folder, Users, Send, HardDrive, Trash2]
 const hints = [
-  'Upload a document here or try the sample library.',
+  'Choose “Upload file” to add a document from your device.',
   'Connect Drive, then use “Find shared file” to select a Vault document someone sent to your Google account.',
   'Upload a document to Drive and choose Share to invite someone by email.',
   'Save an offline copy of a Drive file you own. Device files are already stored locally.',
@@ -71,12 +71,9 @@ function FileIcon({ type }: { type: string }) {
 }
 
 export function Vault() {
-  const { identity, sampleBlobs, switchSample, report } = useSession()
+  const { identity, report } = useSession()
   const { drive, connect, disconnect } = useDrive()
-  const storage = useMemo(
-    () => localVault(identity?.uid, sampleBlobs),
-    [identity?.uid, sampleBlobs],
-  )
+  const storage = useMemo(() => localVault(identity?.uid), [identity?.uid])
   const [local, setLocal] = useState<Item[]>([]),
     [remote, setRemote] = useState<Item[]>([])
   const [tab, setTab] = useState<Tab>('My Files'),
@@ -89,14 +86,16 @@ export function Vault() {
     [destination, dest] = useState('device')
   const { run, busy, errorNode } = useSubmit()
   const generation = useRef(0)
+  const connection = useRef(drive)
   const reload = useCallback(async () => {
+    if (connection.current !== drive) return
     const turn = ++generation.current
     loadingSet(true)
     problem('')
     const refresh = async (load: () => Promise<Item[]>, set: (v: Item[]) => void) => {
       try {
         const rows = await load()
-        if (turn === generation.current) set(rows)
+        if (turn === generation.current && connection.current === drive) set(rows)
       } catch (e) {
         if (turn === generation.current) {
           set([])
@@ -104,15 +103,35 @@ export function Vault() {
         }
       }
     }
+    function syncRemote(rows: Item[]) {
+      setRemote(rows)
+      show((previous) => {
+        if (!previous || previous === 'upload' || previous.source !== 'drive' || previous.snapshot)
+          return previous
+        return rows.find((row) => row.id === previous.id) ?? null
+      })
+    }
     await Promise.all([
       refresh(storage.list, setLocal),
-      refresh(() => (drive ? drive.list() : Promise.resolve([])), setRemote),
+      refresh(() => (drive ? drive.list() : Promise.resolve([])), syncRemote),
     ])
     if (turn === generation.current) loadingSet(false)
   }, [storage, drive])
   useEffect(() => {
+    connection.current = drive
     void reload()
-  }, [reload])
+    // Recheck grants when switching back from a second account or Google Drive.
+    const refresh = () => {
+      if (drive) void reload()
+    }
+    window.addEventListener('focus', refresh)
+    window.addEventListener('online', refresh)
+    return () => {
+      connection.current = null
+      window.removeEventListener('focus', refresh)
+      window.removeEventListener('online', refresh)
+    }
+  }, [drive, reload])
   useEffect(() => {
     show(null)
     setRemote([])
@@ -131,14 +150,31 @@ export function Vault() {
     setFolder('')
     setSearch('')
   }
-  const sample = !!sampleBlobs
+  function display(file: Item) {
+    if (file.source !== 'drive' || file.snapshot) return show(file)
+    if (!drive) return
+    void run(async () => {
+      const turn = generation.current
+      try {
+        const fresh = await drive.get(file.id)
+        if (turn !== generation.current || connection.current !== drive) return
+        if (fresh.role !== 'owner' && fresh.trash) throw Error('This shared file is in Trash.')
+        setRemote((rows) => rows.map((row) => (row.id === fresh.id ? fresh : row)))
+        show(fresh)
+      } catch (error) {
+        if (turn === generation.current) {
+          setRemote((rows) => rows.filter((row) => row.id !== file.id))
+          throw error
+        }
+      }
+    })
+  }
   const upload = () => {
     setUploadFolder(folder)
     dest(drive ? 'drive' : 'device')
     show('upload')
   }
   const current = typeof dialog === 'object' ? dialog : null
-  const connected = drive || sample
   return (
     <section className="vault">
       <Heading
@@ -160,21 +196,17 @@ export function Vault() {
           </span>
         </div>
         <div className="v-grow">
-          <h2>{sample ? 'Practice library' : drive ? drive.email : 'On this device'}</h2>
+          <h2>{drive ? drive.email : 'On this device'}</h2>
           <p>
-            {sample
-              ? 'Try sharing, editing and recovery. No emails will be sent.'
-              : drive
-                ? 'Drive is connected. Choose where each upload is saved.'
-                : 'Files saved here stay in this browser. Connect Drive to share and access them on other devices.'}
+            {drive
+              ? 'Drive is connected. Choose where each upload is saved.'
+              : 'Files saved here stay in this browser. Connect Drive to share and access them on other devices.'}
           </p>
         </div>
-        {!sample && (
-          <Button variant="outline" onClick={drive ? disconnect : connect}>
-            {drive ? <CloudOff size={17} /> : <Cloud size={17} />}
-            {drive ? 'Disconnect' : 'Connect Drive'}
-          </Button>
-        )}
+        <Button variant="outline" onClick={drive ? disconnect : connect}>
+          {drive ? <CloudOff size={17} /> : <Cloud size={17} />}
+          {drive ? 'Disconnect' : 'Connect Drive'}
+        </Button>
       </div>
       <nav className="v-tabs" aria-label="Vault sections">
         {tabs.map((t, n) => {
@@ -193,7 +225,16 @@ export function Vault() {
         })}
       </nav>
       <div className="v-box">
-        {tab === 'Shared with Me' && identity?.verified && <Receive email={identity.email} />}
+        {tab === 'Shared with Me' &&
+          (identity?.verified ? (
+            <Receive key={identity.uid} email={identity.email} />
+          ) : (
+            <p className="v-info">
+              {identity
+                ? 'Verify your Dayvia email in Settings to receive invitations.'
+                : 'To receive invitations, open Dayvia in Firebase mode and sign in with a verified email.'}
+            </p>
+          ))}
         <div className="v-tools">
           <label className="v-search">
             <Search size={17} />
@@ -221,9 +262,15 @@ export function Vault() {
               disabled={busy}
               onClick={() =>
                 void run(async () => {
-                  await drive.pick()
+                  const selected = await drive.pick()
+                  if (!selected || connection.current !== drive) return
+                  // Picker can authorize a file before files.list includes it.
+                  generation.current++
+                  loadingSet(false)
+                  problem('')
+                  setRemote((rows) => [selected, ...rows.filter((row) => row.id !== selected.id)])
                   openTab(tab)
-                  await reload()
+                  show(selected)
                 })
               }
             >
@@ -234,7 +281,7 @@ export function Vault() {
           <Button
             variant="icon"
             aria-label="Refresh library"
-            disabled={loading}
+            disabled={loading || busy}
             onClick={() => void run(reload)}
           >
             <RefreshCw size={17} />
@@ -276,7 +323,8 @@ export function Vault() {
               <button
                 className="v-row"
                 key={i.source + i.id}
-                onClick={() => show(i)}
+                disabled={busy}
+                onClick={() => display(i)}
                 aria-label={'Open ' + i.name}
               >
                 <span className="v-title">
@@ -318,7 +366,7 @@ export function Vault() {
                   ) : (
                     <>
                       <Cloud size={15} />
-                      {sample ? 'Sample' : 'Drive'}
+                      Drive
                     </>
                   )}
                 </span>
@@ -354,10 +402,6 @@ export function Vault() {
               <Button variant="outline" onClick={() => openTab(tab)}>
                 Clear filters
               </Button>
-            ) : tab === 'My Files' && !sample ? (
-              <Button variant="outline" onClick={switchSample}>
-                Try sample data
-              </Button>
             ) : null}
           </div>
         )}
@@ -377,15 +421,11 @@ export function Vault() {
                 if (destination === 'drive') {
                   if (!drive) throw Error('Reconnect Drive.')
                   await drive.upload(file, uploadFolder)
-                } else await storage.put(createItem(file, uploadFolder, sample))
+                } else await storage.put(createItem(file, uploadFolder))
                 show(null)
                 openTab('My Files')
                 report(
-                  destination === 'drive'
-                    ? 'Saved to Google Drive.'
-                    : sample
-                      ? 'Saved in the temporary sample workspace.'
-                      : 'Saved in this browser.',
+                  destination === 'drive' ? 'Saved to Google Drive.' : 'Saved in this browser.',
                 )
                 await reload()
               })
@@ -407,18 +447,16 @@ export function Vault() {
             <label>
               Save to
               <select value={destination} onChange={(e) => dest(e.target.value)}>
-                <option value="device">{sample ? 'Sample workspace' : 'This browser'}</option>
+                <option value="device">This browser</option>
                 {drive && <option value="drive">Google Drive · {drive.email}</option>}
               </select>
             </label>
             <p>
-              {sample
-                ? 'Sample files disappear when you leave.'
-                : destination === 'device'
-                  ? 'Keep a backup. Clearing browser data also removes these files.'
-                  : 'This file starts private. Share it after uploading.'}
+              {destination === 'device'
+                ? 'Keep a backup. Clearing browser data also removes these files.'
+                : 'This file starts private. Share it after uploading.'}
             </p>
-            {!sample && !drive && (
+            {!drive && (
               <p>To upload to Google Drive, close this window and select Connect Drive first.</p>
             )}
             {errorNode}
@@ -441,7 +479,19 @@ export function Vault() {
       </datalist>
       {current && (
         <DocumentPanel
-          key={current.id}
+          key={
+            current.source === 'drive' && !current.snapshot
+              ? JSON.stringify([
+                  current.id,
+                  current.role,
+                  current.modified,
+                  current.locked,
+                  current.trash,
+                  current.downloadable,
+                  current.grants,
+                ])
+              : current.id
+          }
           item={current}
           storage={storage}
           close={() => show(null)}
@@ -453,7 +503,6 @@ export function Vault() {
             report(message)
             await reload()
           }}
-          connected={!!connected}
         />
       )}
     </section>
@@ -466,14 +515,12 @@ function DocumentPanel({
   close,
   pinned,
   saved,
-  connected,
 }: {
   item: Item
   storage: ReturnType<typeof localVault>
   close: () => void
   pinned: boolean
   saved: (message: string) => Promise<void>
-  connected: boolean
 }) {
   const { drive } = useDrive()
   const { run, busy, errorNode } = useSubmit()
@@ -498,7 +545,18 @@ function DocumentPanel({
     },
     [preview],
   )
-  const content = async () => (cloud ? drive!.content(i) : (await storage.read(i)).blob)
+  const mounted = useRef(false)
+  useEffect(() => {
+    mounted.current = true
+    return () => {
+      mounted.current = false
+    }
+  }, [])
+  const content = async () => {
+    const blob = cloud ? await drive!.content(i) : (await storage.read(i)).blob
+    if (!mounted.current) throw Error('Document closed.')
+    return blob
+  }
   async function save(patch: Partial<Item>, message: string) {
     if (cloud) await drive!.update(i, patch)
     else {
@@ -510,24 +568,18 @@ function DocumentPanel({
     await saved(message)
   }
   async function share(who: string, level: Grant['role'] | null) {
-    const value = recipient(who, drive?.email || 'you@example.test')
-    if (cloud) {
-      const previous = i.grants.find((g) => g.email.toLowerCase() === value)
-      if (level && (!previous || level === 'writer')) {
-        if (!identity?.verified)
-          throw Error('Sign in to a verified Dayvia account to send invitations.')
-        if (!(await (await import('./directory')).accepts(value)))
-          throw Error(
-            'Ask the recipient to verify their email and choose Vault → Shared with Me → Allow invitations.',
-          )
-      }
-      await drive!.share(i, value, level)
-    } else {
-      const grants = i.grants.filter((g) => g.email !== value)
-      if (level) grants.push({ email: value, role: level, id: crypto.randomUUID() })
-      await save({ grants }, 'Sample permissions updated. No email sent.')
-      return
+    if (!cloud || !drive) throw Error('Connect Drive to manage access.')
+    const value = recipient(who, drive.email)
+    const previous = i.grants.find((g) => g.email.toLowerCase() === value)
+    if (level && (!previous || level === 'writer')) {
+      if (!identity?.verified)
+        throw Error('Sign in to a verified Dayvia account to send invitations.')
+      if (!(await (await import('./directory')).accepts(value)))
+        throw Error(
+          'Ask the recipient to verify their email and choose Vault → Shared with Me → Allow invitations.',
+        )
     }
+    await drive.share(i, value, level)
     await saved(
       level
         ? 'Drive permissions updated.'
@@ -556,6 +608,16 @@ function DocumentPanel({
                 : 'Viewer'}
           {i.locked ? ' · Protected' : ''}
         </p>
+        {i.role === 'reader' && (
+          <p>View only. Ask the owner for Editor access to upload a new version.</p>
+        )}
+        {i.role === 'writer' && (
+          <p>
+            {i.locked
+              ? 'The owner protected this file. Ask them to remove protection before editing.'
+              : 'You can upload a new version of the same file type. Only the owner manages access.'}
+          </p>
+        )}
         {confirm ? (
           <>
             <h3>
@@ -685,7 +747,7 @@ function DocumentPanel({
               ) : (
                 <p>Connect Drive to copy this file to the cloud and share it.</p>
               ))}
-            {original && connected && i.source !== 'device' && eligible && (
+            {original && drive && cloud && eligible && (
               <>
                 {action(pinned ? 'Refresh offline copy' : 'Save offline copy', async () => {
                   const blob = await content()
@@ -759,10 +821,10 @@ function DocumentPanel({
                 </form>
               </details>
             )}
-            {can('share') && i.source !== 'device' && (
+            {can('share') && cloud && (
               <details open={shared}>
                 <summary>Share and manage access</summary>
-                {cloud && !identity?.verified ? (
+                {!identity?.verified ? (
                   <p>Sign in to a verified Dayvia account to invite other users.</p>
                 ) : (
                   <form
@@ -773,9 +835,8 @@ function DocumentPanel({
                     }}
                   >
                     <p>
-                      {cloud
-                        ? 'Use a verified Dayvia email. The recipient must first choose Shared with Me → Allow invitations. Google sends the invitation.'
-                        : 'Practice only. No invitation will be sent.'}
+                      Use a verified Dayvia email. The recipient must first choose Shared with Me →
+                      Allow invitations. Google sends the invitation.
                     </p>
                     <label>
                       Recipient email
@@ -815,7 +876,7 @@ function DocumentPanel({
                     {action('Revoke', () => share(g.email, null))}
                   </div>
                 ))}
-                {cloud && shared && (
+                {shared && (
                   <p>
                     Check inherited, group or link access directly in Drive. Revoke all sharing
                     before trashing.

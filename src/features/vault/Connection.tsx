@@ -58,7 +58,7 @@ function Connect({ close, done }: { close: () => void; done: (d: Drive) => void 
               number and restricted Picker browser key to .env.local, then restart Dayvia. See
               docs/VAULT.md for Windows setup.
             </p>
-            <p>Device files and the sample workspace are ready to use without setup.</p>
+            <p>You can still save files in this browser.</p>
             <Button onClick={close}>Continue locally</Button>
           </>
         ) : (

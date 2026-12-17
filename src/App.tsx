@@ -16,7 +16,7 @@ import { Notifications } from '@/features/Notifications'
 import { Auth } from '@/features/Auth'
 import { QuickCapture } from '@/features/QuickCapture'
 import { Modal } from '@/components/common'
-import { SessionProvider, useSession } from '@/services/session'
+import { SessionProvider } from '@/services/session'
 import { newTask, type Task } from '@/domain/model'
 export function App() {
   return (
@@ -29,7 +29,7 @@ export function App() {
 }
 function Workspace() {
   const [quick, setQuick] = useState(false)
-  const workspace = useWorkspace(useSession().mode === 'Sample'),
+  const workspace = useWorkspace(),
     [task, edit] = useState<Task | null>(null)
   const open = (next?: Task) => {
     setQuick(false)

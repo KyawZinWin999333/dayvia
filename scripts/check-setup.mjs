@@ -2,8 +2,9 @@ import { loadEnv } from 'vite'
 import process from 'node:process'
 import { existsSync } from 'node:fs'
 import { log } from 'node:console'
-const env = loadEnv('development', process.cwd(), 'VITE_')
-const firebaseOnly = process.argv.includes('--firebase')
+const production = process.argv.includes('--production')
+const env = loadEnv(production ? 'production' : 'development', process.cwd(), 'VITE_')
+const firebaseOnly = !production && process.argv.includes('--firebase')
 const checks = {
   VITE_DATA_MODE: /^firebase$/,
   VITE_FIREBASE_API_KEY: /^AIza[\w-]{30,}$/,
@@ -18,6 +19,16 @@ let errors = 0
 function flag(message) {
   log('Check — ' + message)
   errors++
+}
+if (production) {
+  const project = process.argv.find((arg) => arg.startsWith('--project='))?.slice(10)
+  if (!project || env.VITE_FIREBASE_PROJECT_ID !== project)
+    flag('The production Firebase project must match --project=YOUR_PROJECT_ID.')
+  if (
+    env.VITE_FIREBASE_AUTH_DOMAIN?.endsWith('.firebaseapp.com') &&
+    env.VITE_FIREBASE_AUTH_DOMAIN !== project + '.firebaseapp.com'
+  )
+    flag('The default Firebase Auth domain must belong to the deployment project.')
 }
 if (!existsSync('.env.local'))
   log('Device mode works without credentials. For cloud setup see docs/VAULT.md.')

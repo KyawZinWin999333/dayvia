@@ -1,0 +1,44 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<title>Dayvia • Live checks</title>
+<style>code,a,small{overflow-wrap:anywhere}
+*{box-sizing:border-box}body{background:#f6f7fb;margin:0;font:16px/1.5 'Segoe UI',sans-serif;color:#28293f}main{width:min(810px,94vw);margin:26px auto 60px}header,footer{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px}header b{font-size:24px;letter-spacing:-1px}header b span{color:#5854ba}a{color:#4947a4;font-weight:600;text-decoration-thickness:1px;text-underline-offset:3px}a:first-child{margin-right:14px}section{background:white;border:1px solid #dedeea;border-radius:17px;margin:17px 0;padding:19px 24px}.hero{background:linear-gradient(114deg,#efeeff 32%,#dbd9fa)}h1,h2,p{margin:0 0 8px}h1{letter-spacing:-1.2px;font-size:clamp(27px,5vw,35px)}h2{font-size:19px}label{display:flex;gap:13px;border-top:1px solid #efeff5;padding:13px 0;cursor:pointer}label:last-child{padding-bottom:3px}input{flex:0 0 auto;accent-color:#5956bd;width:19px;height:19px;margin:3px 0}label:has(:checked) strong{color:#177651}small{display:block;color:#55566b;font-size:14px}progress{width:100%;accent-color:#5854ba;height:12px}output{font-weight:650;color:#454286}button{font:inherit;border:1px solid #dedee9;background:white;color:#423f93;border-radius:9px;padding:7px 13px;cursor:pointer}code{font-weight:bold}details{padding:11px 0}summary{cursor:pointer;font-weight:600}footer{margin-top:15px}
+</style></head><body><main>
+<header><b><span>☼</span> Dayvia</b><nav><a href="http://localhost:5173/" target="_blank" rel="noreferrer">Open Dayvia ↗</a><a href="https://drive.google.com/drive/my-drive" target="_blank" rel="noreferrer">Google Drive ↗</a></nav></header>
+<section class="hero"><h1>Check your live workspace</h1><p>Run <code>npm.cmd run start:cloud</code> in the project folder. These boxes are manual. An empty box means you have not recorded a result. Use the same localhost address in Edge (A) and Chrome (B) with two different verified accounts you control. Both should show Firebase workspace. Keep this checklist in the original browser.</p><progress id="meter" value="0" max="10"></progress><output id="status" aria-live="polite"></output></section>
+<section><h2>01 &nbsp; Sign-in and sync</h2>
+<label><input type="checkbox"><span><strong>Open your Firebase workspace</strong><small>Sign in as A. Overview shows your records without a practice button. Open Settings and check the email. If verification is pending, verify it and refresh.</small></span></label>
+<label><input type="checkbox"><span><strong>Check a task across sessions</strong><small>Add “Review report tomorrow at 2 pm, 30 minutes”. Check its date, time and estimate. Sign in as A in a second browser. Mark it complete there and check for the change in the first window. Reopen it.</small></span></label>
+<label><input type="checkbox"><span><strong>Check privacy and planning</strong><small>In the second browser sign out of A, then sign in as B. A’s private task must be absent. As A, generate a plan on a free working day, accept it and check Calendar. Use a separate disposable task if needed.</small></span></label>
+</section>
+<section><h2>02 &nbsp; Files and offline access</h2>
+<label><input type="checkbox"><span><strong>Upload to Google Drive</strong><small>In A’s Vault, connect the matching Google account. Select Upload file and use the included dayvia-check.txt. Choose Google Drive, add a folder, then confirm the file exists in Google Drive itself. Reconnect after a page reload.</small></span></label>
+<label><input type="checkbox"><span><strong>Find, preview and download</strong><small>Use the file name and folder to find the document. Open Preview and confirm its text matches the downloaded copy.</small></span></label>
+<label><input type="checkbox"><span><strong>Verify a saved copy</strong><small>Choose Save offline copy on a private device. Disconnect Drive. Open Offline and preview the document. Remove only the offline copy. Reconnect Drive and confirm the original remains.</small></span></label>
+</section>
+<section><h2>03 &nbsp; Sharing and recovery</h2>
+<p>Connect Drive in both profiles with the matching Dayvia email. If Google OAuth is in Testing, include both addresses in <a href="https://console.cloud.google.com/auth/audience?project=dayvia-43fc8" target="_blank" rel="noreferrer">Audience → Test users</a>. Use a disposable Drive file. Refresh library means the circular arrow by the folder filter.</p>
+<label><input type="checkbox"><span><strong>Check viewer permissions</strong><small>B opens Vault → Shared with Me → Allow invitations. “Stop invitations” means B is ready. A opens the Drive copy of dayvia-check.txt → Share and manage access. Enter B’s exact email, choose Viewer and Share. Google sends a real email. B uses Find shared file to select it. Confirm Preview works and there is no Upload a new version control.</small></span></label>
+<label><input type="checkbox"><span><strong>Check editor permissions and revoke</strong><small>A reopens the file → Make editor. B returns to Vault, refreshes the library if needed, then uses Upload a new version → docs/dayvia-check-v2.txt → Replace contents. A reopens Preview and sees “Version 2”. A chooses Revoke. B returns, refreshes and checks that the file disappears and a fresh open in Drive fails. Check other grants if it still opens.</small></span></label>
+<label><input type="checkbox"><span><strong>Protect, trash and restore</strong><small>A protects the unshared document. Move to Trash should be unavailable. Remove protection, move to Trash, restore and reopen. Remove disposable records when finished.</small></span></label>
+<label><input type="checkbox"><span><strong>Check a shared project separately</strong><small>A opens My Projects → Shared → New shared project, saves it, opens it and invites B as Viewer in Members. B accepts in Notifications, then opens My Projects → Shared. Confirm B cannot add tasks. A changes B to Editor. B adds a task that A can see. A chooses Remove → Confirm removal. Confirm B loses the board. Drive access is separate.</small></span></label>
+</section>
+<details><summary>Before going live</summary><p>Open docs/LAUNCH.md for the production configuration check, hosting origin, and release steps. This checklist never publishes the site.</p></details>
+<details><summary>When a check fails</summary><p>Check that the dev server runs on localhost:5173 and that you started in Firebase mode. For a Drive issue, verify the Google account, pop-up permissions and the Save to destination. See docs/VAULT.md for setup fixes. Keep account details, tokens and .env.local out of screenshots.</p></details>
+<footer><small id="note">Only check marks are stored in this browser.</small><button id="reset">Reset checks</button></footer>
+</main><script>
+const boxes=[...document.querySelectorAll('input')],key='dayvia.live.review.v1'
+const byId=id=>document.getElementById(id)
+function draw(){
+ const n=boxes.filter(b=>b.checked).length
+ byId('meter').max=boxes.length
+ byId('meter').value=n
+ byId('status').textContent=n===boxes.length?'All checks marked complete. Review your changes before merging.':n+' of '+boxes.length+' checks marked complete'
+ try{localStorage.setItem(key,JSON.stringify(boxes.map(b=>b.checked)))}catch{byId('note').textContent='Keep this tab open. Progress is temporary.'}
+}
+try{const values=JSON.parse(localStorage.getItem(key)||'[]');boxes.forEach((b,i)=>b.checked=values[i]===true)}catch{}
+boxes.forEach(b=>b.addEventListener('change',draw))
+byId('reset').onclick=()=>{if(confirm('Clear only the check marks on this page?')){boxes.forEach(b=>b.checked=false);draw()}}
+draw()
+</script></body></html>

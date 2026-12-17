@@ -70,7 +70,16 @@ export async function authorize(email?: string) {
         scope,
         include_granted_scopes: false,
         hint: email,
-        callback: (r) => (r.error || !r.access_token ? cancel() : resolve(r)),
+        callback: (r) => {
+          if (r.error === 'access_denied') {
+            reject(
+              Error(
+                'Google declined access. Check the selected account and, if Dayvia is in Testing, the OAuth test user list.',
+              ),
+            )
+          } else if (r.error || !r.access_token) cancel()
+          else resolve(r)
+        },
         error_callback: cancel,
       })
       .requestAccessToken()
@@ -91,7 +100,7 @@ type RawFile = {
   properties?: Record<string, string>
   appProperties?: Record<string, string>
   owners?: { emailAddress?: string }[]
-  capabilities?: { canModifyContent?: boolean; canDownload?: boolean }
+  capabilities?: { canEdit?: boolean; canModifyContent?: boolean; canDownload?: boolean }
   permissions?: {
     id: string
     emailAddress?: string
@@ -101,7 +110,7 @@ type RawFile = {
   }[]
 }
 const fields =
-  'id,name,size,mimeType,properties,appProperties,modifiedTime,trashed,ownedByMe,owners(emailAddress),shared,capabilities(canModifyContent,canDownload),permissions(id,type,role,emailAddress,deleted)'
+  'id,name,size,mimeType,properties,appProperties,modifiedTime,trashed,ownedByMe,owners(emailAddress),shared,capabilities(canEdit,canModifyContent,canDownload),permissions(id,type,role,emailAddress,deleted)'
 function convert(f: RawFile): Item {
   if (f.properties?.dayviaVault !== '1')
     throw Error('Choose a document uploaded through Dayvia Vault.')
@@ -125,7 +134,11 @@ function convert(f: RawFile): Item {
     trash: Boolean(f.trashed),
     source: 'drive',
     owner: f.ownedByMe ? 'You' : f.owners?.[0]?.emailAddress || 'Shared with you',
-    role: f.ownedByMe ? 'owner' : f.capabilities?.canModifyContent ? 'writer' : 'reader',
+    role: f.ownedByMe
+      ? 'owner'
+      : f.capabilities?.canModifyContent && f.capabilities.canEdit !== false
+        ? 'writer'
+        : 'reader',
     shared: f.shared,
     grants,
     folder: f.appProperties?.folder || '',
@@ -292,6 +305,11 @@ export class Drive {
     if (current.role !== 'owner' || current.trash)
       throw Error('Only the owner can share an active file.')
     const permission = current.grants.find((p) => p.email.toLowerCase() === email)
+    const displayed = item.grants.find((p) => p.email.toLowerCase() === email)
+    if (displayed?.id !== permission?.id || displayed?.role !== permission?.role)
+      throw Error(
+        'Access changed in Drive. Close this window and refresh the library before changing permissions.',
+      )
     const url = path(item.id) + '/permissions'
     if (permission)
       await this.request(
@@ -315,7 +333,7 @@ export class Drive {
     })
     const picker = sdk.google?.picker
     if (!picker) throw Error('Enable the Google Picker API for this project.')
-    const id = await new Promise<string>((resolve) => {
+    const id = await new Promise<string>((resolve, reject) => {
       const view = new picker.DocsView().setOwnedByMe(false).setMimeTypes(types.join(','))
       new picker.PickerBuilder()
         .addView(view)
@@ -323,6 +341,12 @@ export class Drive {
         .setDeveloperKey(key)
         .setOAuthToken(this.token)
         .setCallback((data) => {
+          if (data.action === 'error')
+            reject(
+              Error(
+                'Google Picker could not open. Check the Picker API key, website restrictions and project number.',
+              ),
+            )
           if (data.action === 'picked') resolve(data.docs?.[0]?.id || '')
           if (data.action === 'cancel') resolve('')
         })
@@ -332,6 +356,7 @@ export class Drive {
     if (id) {
       const selected = await this.get(id)
       if (selected.role === 'owner' || selected.trash) throw Error('Choose a file shared with you.')
+      return selected
     }
   }
 }

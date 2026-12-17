@@ -36,14 +36,7 @@ export async function blobOperation(
   action: 'get' | 'put' | 'delete',
   key: string,
   file?: File,
-  sampleBlobs?: Map<string, Blob>,
 ) {
-  if (sampleBlobs) {
-    if (action === 'get') return sampleBlobs.get(key)
-    if (action === 'delete') sampleBlobs.delete(key)
-    else if (file) sampleBlobs.set(key, file)
-    return
-  }
   return localFile(action, uid ? uid + ':' + key : key, file)
 }
 export function Files({
@@ -58,7 +51,7 @@ export function Files({
   readOnly?: boolean
 }) {
   const { drive, connect } = useDrive()
-  const { data, identity, repo, sampleBlobs } = useSession(),
+  const { data, identity, repo } = useSession(),
     input = useRef<HTMLInputElement>(null),
     { run, busy, errorNode } = useSubmit()
   const [preview, setPreview] = useState<{ url: string; file: Attachment } | null>(null)
@@ -90,13 +83,13 @@ export function Files({
           teamId ? 'Shared projects' : kind === 'task' ? 'Tasks' : 'Projects',
         )
       ).id
-    } else await blobOperation(undefined, 'put', meta.id, file, sampleBlobs)
+    } else await blobOperation(undefined, 'put', meta.id, file)
     try {
       if (teamId) await (await import('@/services/teams')).attach(teamId, meta)
       else await repo.put('files', meta)
     } catch (e) {
       if (meta.driveId) throw Error('Saved to Drive but could not attach. Find the file in Vault.')
-      await blobOperation(undefined, 'delete', meta.id, undefined, sampleBlobs)
+      await blobOperation(undefined, 'delete', meta.id)
       throw e
     }
   }
@@ -106,7 +99,7 @@ export function Files({
       throw Error('Connect Drive in Vault, or open the file directly in Drive.')
     const blob = f.driveId
       ? await drive!.content(await drive!.get(f.driveId))
-      : await blobOperation(undefined, 'get', f.id, undefined, sampleBlobs)
+      : await blobOperation(undefined, 'get', f.id)
     if (!blob) throw Error('File contents are unavailable.')
     const url = URL.createObjectURL(blob)
     if (download) {
@@ -201,8 +194,7 @@ export function Files({
                     )
                   )
                     return
-                  if (!identity)
-                    await blobOperation(undefined, 'delete', f.id, undefined, sampleBlobs)
+                  if (!identity) await blobOperation(undefined, 'delete', f.id)
                   if (teamId) await (await import('@/services/teams')).detach(teamId, f.id)
                   else await repo.remove('files', f.id)
                 })

@@ -32,7 +32,7 @@ import { projectFinished, levels, type Task } from '@/domain/model'
 import { QuickCapture } from '@/features/QuickCapture'
 import { TaskRow, type OpenTask } from '@/features/Tasks'
 export function Overview({ open }: { open: OpenTask }) {
-  const { data, now, prefs, mode, switchSample } = useSession()
+  const { data, now, prefs } = useSession()
   const counts = dailyCounts(data.tasks, now),
     order = ranked(data.tasks, now, prefs.thresholds),
     queue = order.slice(0, 3)
@@ -65,13 +65,6 @@ export function Overview({ open }: { open: OpenTask }) {
       <Heading
         title={prefs.name ? 'Your overview, ' + prefs.name : 'Your overview'}
         subtitle={format(now, 'EEEE, d MMMM yyyy')}
-        action={
-          mode !== 'Sample' && (
-            <Button variant="outline" onClick={switchSample}>
-              Try sample data
-            </Button>
-          )
-        }
       />
       <section className="capture">
         <div className="capture-art" aria-hidden="true">
