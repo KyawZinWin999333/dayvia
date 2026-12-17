@@ -1,115 +1,136 @@
 # Dayvia
 
-**Your Day, Your Direction.** An editable personal productivity app by Kyaw Zin Win. Add an assignment in a sentence, see its deadline and suggested priority, then build a realistic plan around classes, meetings and breaks.
+**A study planner and document library for students.** Describe an assignment in one sentence, see what needs attention first, and fit study sessions around your classes. Keep coursework in Dayvia Vault and choose who can view or edit each file.
 
-A deadline list alone cannot tell a student how to fit two assignments around a lecture. Dayvia estimates what fits, flags conflicts and lets the student approve a plan. Teams can work on a shared board while each member keeps a personal schedule.
+[Plan your first task](#plan-your-first-task) · [Share coursework](#share-coursework) · [Run locally](#run-dayvia-locally) · [Set up cloud access](#set-up-cloud-access)
 
-## Quick Capture
+![Dayvia Overview showing Quick Capture, a priority queue, today's workload and upcoming deadlines](docs/overview.jpg)
 
-See [Quick Capture](docs/QUICK-CAPTURE.md) for date conventions and how to correct earlier entries. The source includes both Quick Capture and Vault.
+## Plan your first task
 
-## Dayvia Vault
+It’s Thursday and your machine learning assignment is due tomorrow. Open **Overview → Quick capture** and type one task in English.
 
-Open **Vault** in the sidebar, or **More → Vault** on mobile. Search, organize and preview coursework, protect important documents and restore them from Trash. Connect Google Drive for cloud files, then opt in with a verified Dayvia account to receive invitations.
+> Finish ML assignment by Friday at 1 pm, 90 minutes
 
-[Set up Firebase Spark and Google Drive from the beginning](docs/VAULT.md) · [Release checklist](docs/CHECKPOINT.md)
+1. **Check the preview.** Dayvia reads Friday at 1 pm as the deadline and 90 minutes as the work estimate. Choose **Edit details** to correct either value, then **Add task**.
+2. **Check the priority.** Open **Why this priority?** to see how the deadline and importance affected the ranking. You can override the suggestion in **My Tasks**.
+3. **Plan Friday.** Open **Smart Planner**, select Friday and choose **Generate plan**. Review the draft, adjust the sessions if needed, then choose **Accept & save plan**.
+4. **Follow your schedule.** Open **Calendar** to see the saved sessions alongside fixed events and deadlines. Mark the assignment complete in **My Tasks** when you finish.
 
-![Dayvia Vault with two local documents](docs/vault.jpg)
+With Friday morning free and the default settings, Dayvia splits the work into two sessions.
 
-## Start on Windows
+| Friday | Activity |
+| --- | --- |
+| 9:00–9:50 am | Work on the assignment for 50 minutes |
+| 9:50–10:00 am | Take a 10-minute break |
+| 10:00–10:40 am | Finish the remaining 40 minutes |
 
-Use Node 24 (tested with Node 24 in development). Extract the source ZIP, open PowerShell in the folder containing `package.json`, and run:
+If you have a lecture, add it under **Calendar → Fixed event** before generating the plan. Dayvia shows how much work remains if it cannot fit everything before the deadline. Adjust your working days, hours, daily limit, focus sessions and breaks in **Settings**.
+
+<details>
+<summary>How priority works and what a saved plan looks like</summary>
+
+**Importance** measures the impact of the work. Dayvia uses clues in the title, notes, category and project. For example, an assignment normally starts at 80/100. **Urgency** increases as the deadline approaches.
+
+Automatic priority uses 65% urgency and 35% importance. At exactly 24 hours before the deadline, urgency reaches 90. An assignment with importance 80 then scores 87/100, which is **Urgent** with the default settings. Adjust the cutoffs in **Settings → Automatic priority scores**.
+
+The calculations run locally using rules. For more examples, see the [Quick Capture guide](docs/QUICK-CAPTURE.md).
+
+![Smart Planner showing an accepted morning study session and available capacity](docs/planner.jpg)
+
+</details>
+
+## Find your work
+
+| I want to… | Where to go |
+| --- | --- |
+| See overdue work, upcoming deadlines and progress | **Overview** |
+| Search tasks, add subtasks or record time spent | **My Tasks** |
+| Track milestones and progress for a course | **My Projects** |
+| Save a lecture summary or a project idea | **Notes → New note** |
+| Check reminders or accept a project invitation | **Notifications** |
+| Find a document by name, folder or person | **Vault** or **More → Vault** on mobile |
+
+## Share coursework
+
+Dayvia has two kinds of sharing. A classmate can help manage a project without getting access to every attached document.
+
+| Access | Viewer | Editor |
+| --- | --- | --- |
+| Shared project | Read the board and follow progress | Edit project details, manage tasks and change attachments |
+| Vault document | Read the file and download it when allowed | Also upload a replacement of the same file type |
+
+### Invite a teammate to a project
+
+In **My Projects → Shared**, choose **New shared project**. Save and open the board, then enter your teammate’s Dayvia email under **Members**. Choose a role and select **Send invitation**. They have seven days to accept in **Notifications**.
+
+### Share a document in Dayvia Vault
+
+1. **Both people** sign in with verified Dayvia accounts. In **Vault → Connect Drive**, each person chooses the Google account matching their Dayvia email.
+2. **Recipient** opens **Shared with Me → Allow invitations**. If the button says **Stop invitations**, invitations are already enabled.
+3. **Owner** chooses **Upload file → Google Drive** or opens a device file and selects **Copy to Google Drive**. Open the Drive copy, choose **Share and manage access**, enter the recipient’s email, select a role and click **Share**.
+4. **Recipient** opens **Shared with Me**. If the file is missing, choose **Find shared file** and select it once in Google Picker.
+
+To change or remove access, open the document under **Shared by Me**. Removing someone from a project leaves their Drive access unchanged. **Revoke** removes the direct permission. Check for other grants in Drive. Copies already downloaded remain with the recipient.
+
+<details>
+<summary>See Vault and a shared project</summary>
+
+![Vault with two documents saved in a coursework folder on this device](docs/vault.jpg)
+
+![Shared coursework board with a task, attachment and member roles](docs/shared.jpg)
+
+</details>
+
+## Where your data lives
+
+| Storage | What to expect |
+| --- | --- |
+| **Device workspace** | Start without an account. Tasks, notes and device files stay in the same browser profile at the same site address. Clearing site data can erase them. |
+| **Firebase workspace** | Sign in to sync personal records and shared boards. Device records stay separate when you sign in. |
+| **Google Drive** | Choose Drive when uploading to access files across devices. Reconnect after a page reload or when the Drive session expires. |
+| **Offline** | Use **Save offline copy** on a Drive file you own. This browser keeps a snapshot. Refresh it after edits. Signing out leaves the copy on the device. |
+
+**File limits.** Each file can be up to 5 MB. Preview TXT, CSV, JPG, PNG, WebP and browser-supported PDFs in Vault. Open DOCX, PPTX and XLSX in Drive or download them.
+
+**Recovery.** Protect a file to prevent accidental changes in Dayvia. Protection does not encrypt it. Remove protection and sharing before moving a file to **Trash**. To recover it, open **Vault → Trash**, select the file and choose **Restore file**.
+
+## Run Dayvia locally
+
+Use Node.js 24 and npm. In Windows PowerShell, run the following for a fresh copy. If you already have the repository, open the folder containing `package.json` and run only the last two commands.
 
 ```powershell
+git clone https://github.com/KyawZinWin999333/dayvia.git
+Set-Location dayvia
 npm.cmd ci
-npm.cmd run dev -- --port 5173 --strictPort
+npm.cmd run demo
 ```
 
-Open http://localhost:5173. Device mode works immediately and stores records in this browser. Use the same browser profile and address as Milestone 1 to access the earlier focus journal under **Notes**. Choose **Turn into task** to convert an entry. Relative dates are interpreted from the date of the original note. The original note is retained.
+Open [http://localhost:5175](http://localhost:5175) for device mode. Stop the server with **Ctrl+C**. This works without a Firebase account, Google Drive or Java.
 
-### Verify a configured checkout
+## Set up cloud access
 
-Keep your existing .env.local in the project root. To check a fresh checkout, follow [the configuration guide](docs/VAULT.md). From a configured project, these commands run the automated checks, open a local checklist, validate the settings and start Vite.
+Follow the [Firebase Spark and Google Drive setup guide](docs/VAULT.md) to configure Authentication, Firestore rules, the Google Drive and Picker APIs, and `.env.local`. Keep that file out of Git. File contents use Google Drive or browser storage. Dayvia does not require Firebase Cloud Storage. Drive uploads count toward the uploader’s storage limit.
 
 ```powershell
-npm.cmd run verify
-Start-Process .\docs\ACCEPTANCE.html
 npm.cmd run start:cloud
 ```
 
-Use [the checklist](docs/CHECKPOINT.md) to verify live Firebase and Drive access with disposable work. Keep the app running at http://localhost:5173. OAuth, Firestore rules and sync still require a live test after the configuration checker passes.
+Open [http://localhost:5173](http://localhost:5173). This command checks the local settings and starts the app. Use [the two-account checklist](docs/CHECKPOINT.md) to confirm sign-in, sync, file access and revocation.
 
-### First steps
+## Development
 
-1. On **Overview**, type **Finish ML assignment by Friday at 1 pm, 90 minutes**. Check the deadline preview before choosing **Add task**. Open **Why this priority?** to see the calculation.
-2. Open **Smart Planner** and pick a future working day before the deadline. Choose **Generate plan**, check the sessions and click **Accept & save plan**. Review that date in **Calendar**.
-3. In **Vault**, choose **Upload file**. Check the destination before saving. A browser upload stays on that device. Connect Google Drive to choose cloud storage.
+Dayvia uses React, TypeScript, Vite, Tailwind CSS and Recharts. Firebase Authentication handles sign-in, Firestore synchronizes workspace records, and IndexedDB stores device files and offline copies.
 
-## What is included
-
-| Area | Behavior |
+| Area | Source |
 | --- | --- |
-| Tasks | Create, edit, delete, complete and reopen. Search, filter, sort, categories, subtasks, notes, deadlines, manual or automatic priority and actual time. |
-| Planner | Working days, fixed events, session splitting, breaks, capacity, conflict checks, unscheduled work, editable drafts and confirmed replanning. |
-| Overview | Priority queue, due/completed/pending/overdue counts, deadline list, workload, project progress, activity, completion and priority charts. |
-| Calendar | Daily and weekly agendas, monthly date selector, project milestones, deadlines, fixed events and accepted sessions. |
-| Collaboration | In-app invitations, role management, shared tasks, progress, deadlines and member-only attachment references in Firebase mode. File permissions are managed separately in Drive. |
-| Projects and files | Private projects, tasks, milestones, archives, progress and attachments. Supports PDF, TXT, CSV, JPG, PNG, WebP, DOCX, XLSX and PPTX up to 5 MB each. Images, PDFs and text can be previewed with browser support. |
-| Notes and notifications | Notes with an editable body, legacy focus entries on this device, deadline/event/milestone reminders, read status and reminder preference. |
-| Identity and preferences | Firebase email/password registration, login, verification email, password-reset email and logout. Display name, profile image, light/dark appearance and work preferences. |
+| Task capture, priority and scheduling | [Capture](src/domain/capture.ts) · [Importance](src/domain/importance.ts) · [Planner](src/domain/intelligence.ts) |
+| Screens and navigation | [Pages](src/pages/) · [Features](src/features/) · [Routes](src/App.tsx) |
+| Sharing and storage | [Vault](src/features/vault/) · [Projects](src/services/teams.ts) · [Firestore rules](firestore.rules) |
+| Verification and release | [Tests](tests/) · [Launch guide](docs/LAUNCH.md) |
 
-## Screenshots
+Run `npm.cmd run verify` to lint, test, type-check and build the app into `dist`. Automated tests simulate Google Drive responses. The [interactive checklist](docs/ACCEPTANCE.html) covers real accounts. Open it locally in your browser.
 
-![Overview with an assignment and its priority queue](docs/overview.jpg)
+---
 
-![Accepted study schedule](docs/planner.jpg)
-
-![Shared coursework with a task, file and two emulator accounts](docs/shared.jpg)
-
-## Architecture
-
-React and TypeScript power the Vite application. React Router selects pages, Tailwind CSS and CSS variables style the interface, and Recharts renders analytics. Pure functions handle scheduling and priority calculations. A repository interface connects personal records to browser storage or Firebase. Firebase Authentication identifies users. Firestore subscriptions synchronize boards, invitations and tasks. IndexedDB holds local files and selected offline snapshots. Google Drive stores signed-in attachments and cloud Vault documents. A session-scoped provider manages the OAuth token. Vitest and Testing Library exercise the local app and Drive contract.
-
-## Where to edit
-
-| Change | File or directory |
-| --- | --- |
-| Dashboard layout and charts | `src/pages/Overview.tsx` |
-| Colors, typography, spacing and mobile layout | `src/styles/app.css` |
-| Navigation and route mapping | `src/components/layout/Shell.tsx`, `src/App.tsx` |
-| Task form, fields and validation | `src/features/Tasks.tsx`, `src/domain/model.ts` |
-| Sentence capture and confirmation | `src/features/QuickCapture.tsx` |
-| Importance signals, deadline weights and planning | `src/domain/importance.ts`, `src/domain/intelligence.ts` |
-| Test-only task fixtures | `tests/fixtures/tasks.ts` |
-| Plan review and recovery | `src/features/Planner.tsx` |
-| Boards, invitations and permissions | `src/features/Shared.tsx`, `src/services/teams.ts`, `src/hooks/useTeams.ts`, `firestore.rules` |
-| Vault UI, storage, permissions, Google APIs and opt-in | `src/features/vault/`, `tests/vault.test.ts`, `scripts/check-setup.mjs` |
-| Desktop reminders | `src/features/DesktopReminders.tsx` |
-| Sign-in and cloud configuration | `src/features/Auth.tsx`, `src/services/firebase.ts`, `src/services/session.tsx` |
-| Device persistence and repository interface | `src/services/repository.ts` |
-| Projects, notes, alerts and attachments | `src/features/` |
-| Firestore access policy | `firestore.rules` |
-
-## How the planner works
-
-The engine uses local, rule-based calculations. It requires no trained machine learning model. It looks at the title, notes, category and project to suggest importance. Optional work scores 25, neutral work 50, project work 65, assessed coursework or explicitly important work 80, exams 90, and team-blocking work 95. Optional wording takes precedence. It weights deadline urgency at 65% and importance at 35%. The default thresholds are 45 for medium, 70 for high and 85 for urgent. Change them in **Settings → Automatic priority scores**. A manual priority changes the ranking band, and the numeric score and deadline break ties. The parser recognizes named dates, day-first numeric dates, ISO dates, English weekdays, relative dates, 12/24-hour times and duration estimates. Each sentence has a live preview. Review unusual or ambiguous phrasing in the structured form.
-
-For a chosen date, the planner intersects working hours with the remaining day, subtracts fixed events and protected sessions, reserves breaks between focus blocks and applies the daily maximum. It splits remaining estimates into focus sessions. It stops at deadlines and leaves conflicts visible. Work already booked in eligible future sessions on other dates counts toward the estimate. The workload ratio compares the entire remaining open queue with available minutes on the selected day. It is a planning heuristic. Completion rates use tasks due in the selected period; on-time rates use completed tasks with deadlines. Estimated/actual totals include completed tasks with an actual duration recorded.
-
-## Free setup and testing
-
-The default workspace runs locally. The [full configuration guide](docs/VAULT.md) walks through the no-cost Firebase Spark project, browser OAuth client, API restrictions, verified invitations and real-account acceptance checks. Stay within free service quotas. Cloud documents use space in the uploader’s Google account.
-
-```powershell
-npm.cmd test
-npm.cmd run lint
-npm.cmd run build
-```
-
-Use `npm.cmd run check:firebase` for Firebase alone and `npm.cmd run check:setup` after adding Drive. For a temporary local-only workspace at a separate origin, use `npm.cmd run demo`. The main app, demo, test and build commands require no Java. The existing optional Auth and Firestore emulator suite is separate and is excluded from this workflow.
-
-## Data model
-
-Firebase Authentication supplies a UID. Firestore rules isolate records under users/{uid}. Private subcollections include tasks, projects, events, preferences, notes, plans, receipts and attachment references. Shared boards use teams/{teamId} and member roles. Team invitations require a verified address, are consumed on acceptance and expire after seven days. The separate vaultRecipients collection records email opt-in only. No Vault file contents or OAuth tokens are written to Firestore.
-
-Existing shared boards and personal plans remain separate. Calendar dates use local time. Desktop reminders require browser permission and an open app. No public site is published by these commands.
+Built by [Kyaw Zin Win](https://github.com/KyawZinWin999333).
